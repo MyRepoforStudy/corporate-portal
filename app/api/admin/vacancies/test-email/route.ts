@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireHrOrAdmin, handleApiError, ApiError } from "@/lib/rbac";
-import { isEmailConfigured, sendEmail } from "@/lib/email";
+import { describeEmailError, isEmailConfigured, sendEmail } from "@/lib/email";
 import { buildTestEmail } from "@/lib/vacancy-email";
 import { getVacancySettings } from "@/lib/vacancy-settings-db";
 
@@ -17,8 +17,7 @@ export async function POST() {
     try {
       await sendEmail({ to: settings.hrEmail, subject: mail.subject, html: mail.html, text: mail.text, required: true });
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new ApiError(502, `Почтовый сервер не принял письмо: ${reason.slice(0, 300)}`);
+      throw new ApiError(502, describeEmailError(error));
     }
     return NextResponse.json({ ok: true, to: settings.hrEmail });
   } catch (error) {

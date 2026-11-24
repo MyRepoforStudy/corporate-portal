@@ -73,12 +73,18 @@ services:
       SMTP_USER: "${SMTP_USER:-}"
       SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
       SMTP_FROM: "${SMTP_FROM:-}"
+      # Certificate of the bank's own certification authority (a PEM file in ./certs, mounted below), so that the
+      # portal trusts the TLS certificates of internal servers: the mail server, LDAP over ldaps://. Empty = only
+      # the public authorities are trusted. See docs/vacancies.md, «Сертификат почтового сервера».
+      NODE_EXTRA_CA_CERTS: "${NODE_EXTRA_CA_CERTS:-}"
     ports:
       - "3000:3000"
     volumes:
       # Persists uploaded news images across container recreates/rebuilds -
       # otherwise they'd live only in the container's writable layer.
       - portal_uploads:/app/public/uploads
+      # Certificates of the bank's certification authority (see certs/README.md), read-only.
+      - ./certs:/app/certs:ro
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
       interval: 10s

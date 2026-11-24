@@ -38,6 +38,52 @@ export class EmailNotConfiguredError extends Error {
   }
 }
 
+/** Newer Node adds a hint about --use-system-ca to TLS errors; it means nothing to the portal's administrator. */
+const withoutNodeHint = (message: string) => message.replace(/;\s*if the root CA is installed locally[\s\S]*$/i, "").trim();
+
+/**
+ * A mail error in words an administrator can act on: shown in Admin -> Вакансии after "Отправить тестовое письмо"
+ * and written to the server log. nodemailer replaces the TLS error code with its own (ESOCKET), so the text of the
+ * message is checked as well.
+ */
+export function describeEmailError(error: unknown): string {
+  if (error instanceof EmailNotConfiguredError) {
+    return "Почтовый сервер не настроен: задайте SMTP_HOST и остальные SMTP_* в .env сервера.";
+  }
+  const code =
+    typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
+  const message = withoutNodeHint(error instanceof Error ? error.message : String(error ?? "")).slice(0, 300);
+
+  if (/unable to verify the first certificate|unable to get (local )?issuer certificate|self[- ]signed certificate|certificate chain/i.test(message)) {
+    return (
+      "Портал не доверяет сертификату почтового сервера: сертификат выдан центром сертификации банка, которого нет " +
+      "в контейнере портала. Положите сертификат центра в папку certs рядом с docker-compose.yml и укажите его в " +
+      "NODE_EXTRA_CA_CERTS (docs/vacancies.md, раздел «Сертификат почтового сервера»)."
+    );
+  }
+  if (/certificate has expired/i.test(message)) {
+    return "Сертификат почтового сервера просрочен: его нужно обновить на почтовом сервере.";
+  }
+  if (/altnames|altname/i.test(message)) {
+    return `Сертификат почтового сервера выдан на другое имя: SMTP_HOST (сейчас ${process.env.SMTP_HOST ?? "не задан"}) должен совпадать с именем в сертификате.`;
+  }
+  if (code === "EAUTH") {
+    return "Почтовый сервер не принял логин и пароль (SMTP_USER, SMTP_PASSWORD).";
+  }
+  if (code === "EENVELOPE") {
+    return `Почтовый сервер отклонил адрес отправителя или получателя: ${message}`;
+  }
+  if (
+    code === "ECONNECTION" ||
+    code === "ETIMEDOUT" ||
+    code === "EDNS" ||
+    /ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNRESET|EHOSTUNREACH|ENETUNREACH/.test(message)
+  ) {
+    return `Почтовый сервер недоступен с сервера портала: проверьте SMTP_HOST, SMTP_PORT и доступ по сети (${message}).`;
+  }
+  return `Почтовый сервер не принял письмо: ${message}`;
+}
+
 export interface EmailAttachment {
   filename: string;
   content: Buffer;

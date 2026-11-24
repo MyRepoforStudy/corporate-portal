@@ -1,0 +1,4 @@
+# Certificates of the bank's certification authority are put here on the server only (see README.md).
+*
+!.gitignore
+!README.md

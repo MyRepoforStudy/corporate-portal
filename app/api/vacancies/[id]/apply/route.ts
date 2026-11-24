@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession, handleApiError, ApiError } from "@/lib/rbac";
 import { getVacancySettings } from "@/lib/vacancy-settings-db";
-import { isEmailConfigured, sendEmail } from "@/lib/email";
+import { describeEmailError, isEmailConfigured, sendEmail } from "@/lib/email";
 import { applicantFromUser, buildApplicationEmail } from "@/lib/vacancy-email";
 import { checkResume, ResumeFileError, RESUME_MAX_BYTES } from "@/lib/resume-file";
 import { allowAction } from "@/lib/rate-limit";
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       });
     } catch (error) {
       // No personal data in the server log: just that it failed and why.
-      console.error("Vacancy application e-mail failed:", error instanceof Error ? error.message : String(error));
+      console.error("Vacancy application e-mail failed:", describeEmailError(error));
       throw new ApiError(502, "Не удалось отправить резюме в HR. Попробуйте позже.");
     }
 
