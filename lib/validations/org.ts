@@ -6,6 +6,15 @@ export const departmentSchema = z.object({
   headEmployeeId: z.string().cuid().nullable().optional(),
   order: z.coerce.number().int("Должно быть целым числом").min(0).max(10000).default(0),
   isPublished: z.boolean().default(true),
+  // A key of lib/department-icons.ts; "" or null = pick the icon from the name. Missing = leave as it is.
+  // An unknown key is harmless: the org chart falls back to the automatic icon.
+  icon: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9-]{0,40}$/, "Неизвестная иконка")
+    .nullable()
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value || null)),
 });
 
 export const positionSchema = z.object({
@@ -66,6 +75,8 @@ export const vacationSchema = z.object({
   vacationDaysUsed: z.coerce.number().int("Должно быть целым числом").min(0).max(365),
   vacationStart: z.coerce.date().nullable().optional(),
   vacationEnd: z.coerce.date().nullable().optional(),
+  // What the window means: vacation, sick leave or maternity leave. Missing = leave as it is.
+  absenceType: z.enum(["VACATION", "SICK_LEAVE", "MATERNITY"]).optional(),
 });
 
 export type DepartmentInput = z.infer<typeof departmentSchema>;

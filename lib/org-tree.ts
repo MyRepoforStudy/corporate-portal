@@ -9,6 +9,8 @@ export interface DepartmentNode {
   order: number;
   isPublished: boolean;
   headEmployeeId: string | null;
+  /** Key of lib/department-icons.ts chosen by the admin; null = from the name. */
+  icon: string | null;
   employees: EmployeeWithPosition[];
   vacancies: VacancyWithPosition[];
   children: DepartmentNode[];
@@ -32,6 +34,7 @@ export function buildDepartmentTree(
       order: dept.order,
       isPublished: dept.isPublished,
       headEmployeeId: dept.headEmployeeId,
+      icon: dept.icon,
       employees: [],
       vacancies: [],
       children: [],

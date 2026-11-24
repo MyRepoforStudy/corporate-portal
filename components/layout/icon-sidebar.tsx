@@ -7,6 +7,7 @@ import {
   Home,
   User,
   Building2,
+  Briefcase,
   CalendarClock,
   Compass,
   ShieldCheck,
@@ -16,6 +17,7 @@ import {
 import type { ResourceLink } from "@prisma/client";
 import type { Dictionary } from "@/lib/i18n";
 import { RESOURCE_LINK_ICONS } from "@/lib/resource-link-icons";
+import { SuggestionNavButton } from "@/components/layout/suggestion-button";
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -101,6 +103,7 @@ export function IconSidebar({
     { href: "/", label: dict.nav.home, icon: Home },
     { href: "/compass", label: dict.nav.compass, icon: Compass },
     { href: "/org-structure", label: dict.nav.orgStructure, icon: Building2 },
+    { href: "/vacancies", label: dict.nav.vacancies, icon: Briefcase },
     { href: "/bookings", label: dict.nav.bookings, icon: CalendarClock },
     { href: "/profile", label: dict.nav.profile, icon: User },
   ].filter((link) => canBook || link.href !== "/bookings");
@@ -178,11 +181,12 @@ export function IconSidebar({
         )}
       </div>
 
-      {canAccessAdmin && (
-        <div className="shrink-0 border-t border-gray-200 px-3 pt-3">
+      <div className="flex shrink-0 flex-col gap-1 border-t border-gray-200 px-3 pt-3">
+        <SuggestionNavButton label={dict.suggestion.button} />
+        {canAccessAdmin && (
           <NavRow href="/admin" label={dict.nav.admin} icon={ShieldCheck} active={isActive(pathname, "/admin")} />
-        </div>
-      )}
+        )}
+      </div>
     </aside>
   );
 }

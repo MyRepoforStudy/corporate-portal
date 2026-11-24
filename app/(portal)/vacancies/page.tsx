@@ -1,0 +1,54 @@
+import { redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { getLocale, getDictionary } from "@/lib/i18n";
+import { getVacancySettings } from "@/lib/vacancy-settings-db";
+import { isEmailConfigured } from "@/lib/email";
+import { startOfUtcDay } from "@/lib/job-postings";
+import { applicantFromUser } from "@/lib/vacancy-email";
+import { VacanciesBoard } from "@/components/vacancies/vacancies-board";
+
+export const dynamic = "force-dynamic";
+
+// Internal vacancies: every signed-in employee sees the open ones and can send a resume to HR.
+// Nothing on this page depends on who applied for what - the portal does not know it.
+export default async function VacanciesPage() {
+  const session = await getServerSession(authOptions);
+  if (!session) redirect("/login");
+
+  const locale = getLocale();
+  const dict = getDictionary(locale);
+
+  const [postings, settings, user] = await Promise.all([
+    prisma.jobPosting.findMany({
+      where: { isOpen: true, OR: [{ closesAt: null }, { closesAt: { gte: startOfUtcDay() } }] },
+      include: { department: { select: { name: true, icon: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    getVacancySettings(),
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      include: { employee: { include: { position: true, department: true } } },
+    }),
+  ]);
+  if (!user) redirect("/login");
+
+  return (
+    <VacanciesBoard
+      postings={postings.map((posting) => ({
+        id: posting.id,
+        title: posting.title,
+        description: posting.description,
+        location: posting.location,
+        closesAt: posting.closesAt?.toISOString() ?? null,
+        createdAt: posting.createdAt.toISOString(),
+        department: posting.department,
+      }))}
+      canApply={Boolean(settings.hrEmail) && isEmailConfigured()}
+      applicant={applicantFromUser(user)}
+      locale={locale}
+      dict={dict.vacancies}
+    />
+  );
+}

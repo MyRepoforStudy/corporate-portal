@@ -42,6 +42,7 @@ export function Header({
             departmentName={departmentName}
             photoUrl={photoUrl}
             profileLabel={dict.nav.profile}
+            suggestLabel={dict.suggestion.button}
             signOutLabel={dict.nav.signOut}
           />
         </div>

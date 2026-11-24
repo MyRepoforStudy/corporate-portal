@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, User, Users } from "lucide-react";
+import { ChevronDown, ChevronRight, Users } from "lucide-react";
 import {
   countEmployees,
   countVacancies,
@@ -13,7 +13,7 @@ import {
 import { EmployeeCard } from "@/components/org-structure/employee-card";
 import { VacancyCard } from "@/components/org-structure/vacancy-card";
 import { OrgStructureSearch } from "@/components/org-structure/org-structure-search";
-import { ClickablePhoto } from "@/components/ui/photo-lightbox";
+import { DepartmentIcon } from "@/components/org-structure/department-icon";
 import { CountUp } from "@/components/ui/count-up";
 import type { Dictionary, Locale } from "@/lib/i18n";
 
@@ -43,56 +43,6 @@ function CountBadge({ node, delay = 0 }: { node: DepartmentNode; delay?: number 
   );
 }
 
-function HeadAvatar({
-  node,
-  size,
-  clickable = false,
-  photoLabels,
-}: {
-  node: DepartmentNode;
-  size: number;
-  /** Only safe when not nested inside another clickable element (e.g. DeptCard's own button). */
-  clickable?: boolean;
-  photoLabels?: { open: string; close: string };
-}) {
-  const head = resolveHead(node);
-  const [isPhotoOpen, setIsPhotoOpen] = useState(false);
-
-  if (clickable) {
-    return (
-      <ClickablePhoto
-        src={head?.photoUrl ?? null}
-        size={size}
-        isOpen={isPhotoOpen}
-        onOpen={() => setIsPhotoOpen(true)}
-        onClose={() => setIsPhotoOpen(false)}
-        openLabel={photoLabels?.open}
-        closeLabel={photoLabels?.close}
-      />
-    );
-  }
-
-  if (head?.photoUrl) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={head.photoUrl}
-        alt=""
-        className="shrink-0 rounded-full border border-gray-200 object-cover"
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-  return (
-    <div
-      className="flex shrink-0 items-center justify-center rounded-full border border-gray-200 bg-gray-100 text-gray-400"
-      style={{ width: size, height: size }}
-    >
-      <User style={{ width: size * 0.5, height: size * 0.5 }} aria-hidden="true" />
-    </div>
-  );
-}
-
 function RootBox({ node, delay }: { node: DepartmentNode; delay: number }) {
   const hasChildren = publishedChildren(node).length > 0;
   return (
@@ -111,26 +61,16 @@ function RootBox({ node, delay }: { node: DepartmentNode; delay: number }) {
   );
 }
 
-/** The current node's own card: a wide horizontal bar (name, head, count in
+/** The current node's own card: a wide horizontal bar (icon, name, count in
  * one row) rather than the compact vertical cards used for its children -
- * it's alone at the top and can use the full width productively. */
-function CurrentDeptBar({ node, dict }: { node: DepartmentNode; dict: Dictionary["orgStructure"] }) {
-  const head = resolveHead(node);
+ * it's alone at the top and can use the full width productively. The head is
+ * not repeated here: their own card (with the photo) comes right below. */
+function CurrentDeptBar({ node }: { node: DepartmentNode }) {
   return (
     <div className="chart-node-enter flex w-full items-center gap-4 rounded-lg border border-gray-200 border-l-4 border-l-brand-600 bg-white px-5 py-4 text-left">
-      <HeadAvatar
-        node={node}
-        size={52}
-        clickable
-        photoLabels={{ open: dict.employeeModal.openPhoto, close: dict.employeeModal.close }}
-      />
+      <DepartmentIcon department={node} size={52} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium text-gray-900">{node.name}</p>
-        {head && (
-          <p className="truncate text-sm text-gray-500">
-            {dict.headLabel}: {head.fullName}
-          </p>
-        )}
       </div>
       <CountBadge node={node} delay={150} />
     </div>
@@ -155,7 +95,7 @@ function DeptCard({
       className="chart-node-enter group flex min-h-[9rem] w-full flex-col items-center justify-center gap-2 rounded-lg border border-gray-200 border-t-[3px] border-t-brand-600 bg-white px-3 py-2.5 text-center transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
       style={{ animationDelay: `${delay}ms` }}
     >
-      <HeadAvatar node={node} size={36} />
+      <DepartmentIcon department={node} size={40} />
       <div className="min-w-0 w-full">
         <p className="text-xs font-medium leading-snug text-gray-900">{node.name}</p>
         {head && <p className="truncate text-xs text-gray-500">{head.fullName}</p>}
@@ -337,6 +277,7 @@ export function OrgChart({
     order: 0,
     isPublished: true,
     headEmployeeId: null,
+    icon: null,
     employees: [],
     vacancies: [],
     children: tree,
@@ -350,6 +291,9 @@ export function OrgChart({
 
   const head = isSyntheticRoot ? null : resolveHead(currentNode);
   const staff = isSyntheticRoot ? [] : currentNode.employees.filter((e) => e.id !== head?.id);
+  // Three or more people under the head stand side by side, three to a row (e.g. the deputy chairmen of the
+  // Board all on one level), in a wider block; a row that is not full is centered.
+  const wideStaff = staff.length >= 3;
 
   return (
     <div className="space-y-6">
@@ -380,7 +324,7 @@ export function OrgChart({
             {isSyntheticRoot ? (
               <RootBox node={currentNode} delay={0} />
             ) : (
-              <CurrentDeptBar node={currentNode} dict={dict} />
+              <CurrentDeptBar node={currentNode} />
             )}
           </div>
 
@@ -397,17 +341,21 @@ export function OrgChart({
           )}
 
           {(staff.length > 0 || currentNode.vacancies.length > 0) && (
-            <div className="mt-6 w-full max-w-2xl space-y-4 border-t border-gray-200 pt-6">
+            <div className={`mt-6 w-full ${wideStaff ? "max-w-5xl" : "max-w-2xl"} space-y-4 border-t border-gray-200 pt-6`}>
               {staff.length > 0 && (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="flex flex-wrap justify-center gap-2">
                   {staff.map((employee) => (
-                    <EmployeeCard
+                    <div
                       key={employee.id}
-                      employee={employee}
-                      locale={locale}
-                      dict={dict.employeeModal}
-                      highlighted={employee.id === highlightedEmployeeId}
-                    />
+                      className={`w-full sm:w-[calc(50%_-_0.25rem)] ${wideStaff ? "lg:w-[calc((100%_-_1rem)/3)]" : ""}`}
+                    >
+                      <EmployeeCard
+                        employee={employee}
+                        locale={locale}
+                        dict={dict.employeeModal}
+                        highlighted={employee.id === highlightedEmployeeId}
+                      />
+                    </div>
                   ))}
                 </div>
               )}

@@ -17,21 +17,60 @@ function getTransporter() {
   return transporter;
 }
 
+/** Whether the server can send e-mail at all (SMTP_HOST is set). */
+export function isEmailConfigured(): boolean {
+  return Boolean(process.env.SMTP_HOST);
+}
+
+/** The mail server's host name, for the admin pages (no credentials). */
+export function emailServerHost(): string | null {
+  return process.env.SMTP_HOST || null;
+}
+
+/** The From address. docker-compose passes an unset SMTP_FROM as "", so empty counts as not set. */
+export function emailSender(): string | null {
+  return process.env.SMTP_FROM || process.env.SMTP_USER || null;
+}
+
+export class EmailNotConfiguredError extends Error {
+  constructor() {
+    super("SMTP is not configured (SMTP_HOST is empty)");
+  }
+}
+
+export interface EmailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType?: string;
+}
+
 /**
- * No-op until SMTP_HOST is set in the environment - lets the rest of the
- * app call this unconditionally instead of checking config everywhere.
+ * Sends an e-mail. Without SMTP_HOST it is a no-op, so notifications can call it unconditionally - unless
+ * `required` is set: then a missing mail server is an error (a resume must not vanish silently).
  */
-export async function sendEmail(params: { to: string; subject: string; html: string }): Promise<void> {
+export async function sendEmail(params: {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+  replyTo?: string;
+  attachments?: EmailAttachment[];
+  required?: boolean;
+}): Promise<void> {
   const client = getTransporter();
   if (!client) {
+    if (params.required) throw new EmailNotConfiguredError();
     console.debug(`[email] SMTP not configured, skipping email to ${params.to}: ${params.subject}`);
     return;
   }
 
   await client.sendMail({
-    from: process.env.SMTP_FROM ?? process.env.SMTP_USER,
+    from: emailSender() ?? undefined,
     to: params.to,
     subject: params.subject,
     html: params.html,
+    text: params.text,
+    replyTo: params.replyTo,
+    attachments: params.attachments,
   });
 }

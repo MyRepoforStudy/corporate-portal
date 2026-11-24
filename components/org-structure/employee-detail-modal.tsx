@@ -1,25 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, Mail, Phone, Building2, Briefcase, CalendarDays, MapPin, Palmtree, Armchair } from "lucide-react";
+import { X, Mail, Phone, Building2, Briefcase, CalendarDays, MapPin, Armchair } from "lucide-react";
 import type { Department, Employee, Position, Workplace } from "@prisma/client";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { formatDateLong } from "@/lib/i18n/format";
 import { ClickablePhoto } from "@/components/ui/photo-lightbox";
 import { useModalClose } from "@/lib/hooks/use-modal-close";
+import { currentAbsence } from "@/lib/absence";
+import { ABSENCE_LOOK, absenceText } from "@/components/org-structure/absence-look";
 
 type EmployeeDetail = Employee & { department: Department; position: Position; workplace: Workplace | null };
-
-export function isCurrentlyOnVacation(
-  start: Date | string | null | undefined,
-  end: Date | string | null | undefined
-): boolean {
-  if (!end) return false;
-  const now = new Date();
-  if (now > new Date(end)) return false;
-  if (start && now < new Date(start)) return false;
-  return true;
-}
 
 /** Full employee detail popup - fetches the rest of the record on mount.
  * Shared by the org-structure employee card and the home page's birthday/
@@ -31,8 +22,6 @@ export function EmployeeDetailModal({
   photoUrl,
   email,
   phone,
-  vacationStart,
-  vacationEnd,
   locale,
   dict,
   onClose,
@@ -43,8 +32,6 @@ export function EmployeeDetailModal({
   photoUrl: string | null;
   email: string;
   phone?: string | null;
-  vacationStart?: Date | string | null;
-  vacationEnd?: Date | string | null;
   locale: Locale;
   dict: Dictionary["orgStructure"]["employeeModal"];
   onClose: () => void;
@@ -70,7 +57,10 @@ export function EmployeeDetailModal({
     };
   }, [employeeId]);
 
-  const onVacation = isCurrentlyOnVacation(vacationStart, vacationEnd);
+  // Vacation, sick leave or maternity leave - from the full record (it carries the type of the absence).
+  const absence = detail ? currentAbsence(detail) : null;
+  const look = absence ? ABSENCE_LOOK[absence.type] : null;
+  const AbsenceIcon = look?.icon;
 
   const workplaceText = detail?.workplace
     ? [
@@ -123,10 +113,10 @@ export function EmployeeDetailModal({
           </div>
         ) : (
           <dl className="space-y-2.5 text-sm">
-            {detail?.vacationEnd && onVacation && (
-              <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300">
-                <Palmtree className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {dict.onVacationUntil.replace("{date}", formatDateLong(detail.vacationEnd, locale, true))}
+            {absence && look && AbsenceIcon && (
+              <div className={`flex items-center gap-2 font-medium ${look.text}`}>
+                <AbsenceIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {absenceText(absence, dict, locale)}
               </div>
             )}
             <div className="flex items-center gap-2 text-gray-600">

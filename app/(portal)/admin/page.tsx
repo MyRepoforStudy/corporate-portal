@@ -1,14 +1,18 @@
 import { prisma } from "@/lib/prisma";
+import { startOfUtcDay } from "@/lib/job-postings";
 import { CountUp } from "@/components/ui/count-up";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
-  const [users, employees, departments, vacancies, rooms, upcomingBookings, news] = await Promise.all([
+  const [users, employees, departments, vacancies, jobPostings, rooms, upcomingBookings, news] = await Promise.all([
     prisma.user.count(),
     prisma.employee.count(),
     prisma.department.count(),
     prisma.vacancy.count(),
+    prisma.jobPosting.count({
+      where: { isOpen: true, OR: [{ closesAt: null }, { closesAt: { gte: startOfUtcDay() } }] },
+    }),
     prisma.room.count(),
     prisma.booking.count({ where: { status: "CONFIRMED", startTime: { gte: new Date() } } }),
     prisma.news.count(),
@@ -18,7 +22,8 @@ export default async function AdminOverviewPage() {
     { label: "Пользователи портала", value: users },
     { label: "Сотрудники в оргструктуре", value: employees },
     { label: "Отделов", value: departments },
-    { label: "Открытых вакансий", value: vacancies },
+    { label: "Вакантных ставок в оргструктуре", value: vacancies },
+    { label: "Вакансий на доске", value: jobPostings },
     { label: "Переговорные комнаты", value: rooms },
     { label: "Предстоящие брони", value: upcomingBookings },
     { label: "Новости", value: news },

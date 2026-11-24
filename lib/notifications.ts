@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/email";
+import { escapeHtml } from "@/lib/escape-html";
 
 export type NotificationType =
   | "BOOKING_CREATED"
@@ -8,7 +9,8 @@ export type NotificationType =
   | "NEWS_PINNED"
   | "BIRTHDAY_GREETING"
   | "IT_REQUEST_SUBMITTED"
-  | "IT_REQUEST_RESOLVED";
+  | "IT_REQUEST_RESOLVED"
+  | "SUGGESTION_SUBMITTED";
 
 /**
  * Creates the in-app notification (always) and best-effort emails it (only
@@ -44,7 +46,10 @@ export async function notifyUser(params: {
 
   const html =
     params.emailHtml ??
-    `<p>${params.message}</p>${params.link ? `<p><a href="${absoluteLink(params.link)}">${absoluteLink(params.link)}</a></p>` : ""}`;
+    `<p style="white-space:pre-wrap;">${escapeHtml(params.message)}</p>` +
+    (params.link
+      ? `<p><a href="${escapeHtml(absoluteLink(params.link))}">${escapeHtml(absoluteLink(params.link))}</a></p>`
+      : "");
 
   try {
     await sendEmail({ to: params.email, subject: params.title, html });
@@ -69,7 +74,7 @@ export async function notifyPinnedNews(news: { title: string }, excludeUserId: s
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:480px;">
       <p style="color:#111827;">Опубликована важная новость на портале:</p>
-      <p style="font-size:16px; font-weight:bold; color:#111827;">${news.title}</p>
+      <p style="font-size:16px; font-weight:bold; color:#111827;">${escapeHtml(news.title)}</p>
       <p style="margin-top:16px;">
         <a href="${(process.env.NEXTAUTH_URL ?? "").replace(/\/$/, "")}${link}" style="color:#d80010;">Открыть портал →</a>
       </p>

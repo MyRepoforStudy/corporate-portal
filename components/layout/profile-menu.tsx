@@ -3,22 +3,27 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
-import { ChevronDown, LogOut, User } from "lucide-react";
+import { ChevronDown, Lightbulb, LogOut, User } from "lucide-react";
+import { useOpenSuggestion } from "@/components/layout/suggestion-button";
 
 export function ProfileMenu({
   name,
   departmentName,
   photoUrl,
   profileLabel,
+  suggestLabel,
   signOutLabel,
 }: {
   name: string;
   departmentName: string | null;
   photoUrl: string | null;
   profileLabel: string;
+  /** "Предложить улучшение": only in the menu on narrow screens - wider ones have it in the left menu. */
+  suggestLabel: string;
   signOutLabel: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const openSuggestion = useOpenSuggestion();
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -55,7 +60,7 @@ export function ProfileMenu({
       </button>
 
       {isOpen && (
-        <div className="popover-enter absolute right-0 top-full z-30 mt-1 w-44 origin-top-right overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
+        <div className="popover-enter absolute right-0 top-full z-30 mt-1 w-56 origin-top-right overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
           <Link
             href="/profile"
             onClick={() => setIsOpen(false)}
@@ -64,6 +69,19 @@ export function ProfileMenu({
             <User className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
             {profileLabel}
           </Link>
+          {openSuggestion && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                openSuggestion();
+              }}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 sm:hidden"
+            >
+              <Lightbulb className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+              {suggestLabel}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: "/login" })}

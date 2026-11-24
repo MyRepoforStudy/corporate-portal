@@ -92,6 +92,21 @@ const MONTH_LONG: Record<Locale, string[]> = {
   ],
 };
 
+// Kazakh months in the dative case: the form a date takes before "дейін" (until).
+const KK_MONTH_DATIVE = [
+  "қаңтарға", "ақпанға", "наурызға", "сәуірге", "мамырға", "маусымға",
+  "шілдеге", "тамызға", "қыркүйекке", "қазанға", "қарашаға", "желтоқсанға",
+];
+
+/** A date followed by "until" in the phrase ("до 28 ноября", "28 қарашаға дейін", "11월 28일까지"). */
+export function formatDateUntil(date: Date | string, locale: Locale, withYear = false): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  const text = formatDateLong(d, locale, withYear);
+  if (locale !== "kk") return text;
+  const month = MONTH_LONG.kk[d.getMonth()];
+  return text.endsWith(month) ? text.slice(0, -month.length) + KK_MONTH_DATIVE[d.getMonth()] : text;
+}
+
 export function formatDateLong(date: Date | string, locale: Locale, withYear = false): string {
   const d = typeof date === "string" ? new Date(date) : date;
   const day = d.getDate();

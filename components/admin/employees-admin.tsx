@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Download, Search, SearchX, Users } from "lucide-react";
-import type { Department, Employee, Position } from "@prisma/client";
+import type { AbsenceType, Department, Employee, Position } from "@prisma/client";
 import { useCrudList } from "@/lib/hooks/use-crud-list";
 import { toDateInputValue } from "@/lib/booking-time";
 import { UNKNOWN_BIRTH_YEAR } from "@/lib/birthdays";
@@ -31,13 +31,15 @@ function VacationEditor({ employee, onSaved }: { employee: EmployeeWithRelations
   const [used, setUsed] = useState(String(employee.vacationDaysUsed));
   const [start, setStart] = useState(initialStart);
   const [end, setEnd] = useState(initialEnd);
+  const [type, setType] = useState<AbsenceType>(employee.absenceType);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isDirty =
     Number(total) !== employee.vacationDaysTotal ||
     Number(used) !== employee.vacationDaysUsed ||
     start !== initialStart ||
-    end !== initialEnd;
+    end !== initialEnd ||
+    type !== employee.absenceType;
 
   async function handleSave() {
     setIsSaving(true);
@@ -50,12 +52,13 @@ function VacationEditor({ employee, onSaved }: { employee: EmployeeWithRelations
         vacationDaysUsed: Number(used),
         vacationStart: start || null,
         vacationEnd: end || null,
+        absenceType: type,
       }),
     });
     setIsSaving(false);
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      setError(body?.error ?? "Не удалось сохранить отпуск");
+      setError(body?.error ?? "Не удалось сохранить отсутствие");
       return;
     }
     onSaved();
@@ -86,12 +89,22 @@ function VacationEditor({ employee, onSaved }: { employee: EmployeeWithRelations
         />
       </div>
       <div className="flex items-center gap-1.5">
+        <select
+          value={type}
+          onChange={(e) => setType(e.target.value as AbsenceType)}
+          className="rounded-md border border-gray-300 bg-white text-gray-900 px-1.5 py-1"
+          title="Почему сотрудник отсутствует в эти даты: так он отмечен в оргструктуре"
+        >
+          <option value="VACATION">Отпуск</option>
+          <option value="SICK_LEAVE">Больничный</option>
+          <option value="MATERNITY">Декрет</option>
+        </select>
         <input
           type="date"
           value={start}
           onChange={(e) => setStart(e.target.value)}
           className="w-[124px] rounded-md border border-gray-300 bg-white text-gray-900 px-1.5 py-1"
-          title="Начало текущего отпуска"
+          title="Первый день отсутствия"
         />
         <span>–</span>
         <input
@@ -99,7 +112,7 @@ function VacationEditor({ employee, onSaved }: { employee: EmployeeWithRelations
           value={end}
           onChange={(e) => setEnd(e.target.value)}
           className="w-[124px] rounded-md border border-gray-300 bg-white text-gray-900 px-1.5 py-1"
-          title="Конец текущего отпуска"
+          title="Последний день отсутствия (пусто — до особого распоряжения)"
         />
       </div>
       {isDirty && (

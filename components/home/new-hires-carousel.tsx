@@ -89,8 +89,6 @@ export function NewHiresCarousel({
           photoUrl={detailTarget.photoUrl}
           email={detailTarget.email}
           phone={detailTarget.phone}
-          vacationStart={detailTarget.vacationStart}
-          vacationEnd={detailTarget.vacationEnd}
           locale={locale}
           dict={employeeModalDict}
           onClose={() => setDetailTarget(null)}

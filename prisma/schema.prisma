@@ -23,6 +23,24 @@ enum ItRequestStatus {
   RESOLVED
 }
 
+// Why an employee is away during the window vacationStart..vacationEnd
+// (shown on the org-structure card: vacation, sick leave, maternity leave).
+enum AbsenceType {
+  VACATION
+  SICK_LEAVE
+  MATERNITY
+}
+
+enum SuggestionKind {
+  IDEA
+  BUG
+}
+
+enum SuggestionStatus {
+  NEW
+  DONE
+}
+
 model User {
   id          String    @id @default(cuid())
   ldapUid     String    @unique
@@ -43,6 +61,7 @@ model User {
   newsComments          NewsComment[]
   auditLogs             AuditLog[]
   itRequests            ItRequest[]
+  suggestions           Suggestion[]
 
   lastLoginAt DateTime?
   createdAt   DateTime  @default(now())
@@ -71,8 +90,13 @@ model Department {
   // navigation, but remain fully editable in the admin panel.
   isPublished Boolean @default(true)
 
-  employees Employee[]
-  vacancies Vacancy[]
+  // Icon of the department on the org chart, one of the names in
+  // lib/department-icons.ts. Null = picked automatically from the name.
+  icon String?
+
+  employees   Employee[]
+  vacancies   Vacancy[]
+  jobPostings JobPosting[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -132,11 +156,13 @@ model Employee {
   vacationDaysTotal Int @default(28)
   vacationDaysUsed  Int @default(0)
 
-  // Current/upcoming vacation window - drives the "on vacation" badge shown
-  // on the employee's org-structure card. Just one active range at a time,
-  // set by HR; not a history log.
+  // Current/upcoming absence window - drives the "on vacation / on sick
+  // leave / on maternity leave" look of the employee's org-structure card
+  // (absenceType says which). Just one range at a time, set by HR; not a
+  // history log. An empty end means "until further notice".
   vacationStart DateTime?
   vacationEnd   DateTime?
+  absenceType   AbsenceType @default(VACATION)
 
   departmentId String
   department   Department @relation(fields: [departmentId], references: [id])
@@ -462,4 +488,45 @@ model SiteSetting {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+// Internal job board ("Вакансии"): openings that HR publishes for employees.
+// Not to be confused with Vacancy (unfilled positions of the staffing sheet
+// shown inside the org chart). Applications are NOT stored anywhere: the
+// resume goes straight to the HR mailbox (see app/api/vacancies/[id]/apply),
+// so nobody can look up who applied for what.
+model JobPosting {
+  id           String      @id @default(cuid())
+  title        String
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  location     String?
+  // Simple Markdown, rendered like the texts of "О нас" (components/about/rich-text.tsx).
+  description  String
+  // Applications are accepted until the end of this day (null = no deadline).
+  closesAt     DateTime?
+  isOpen       Boolean     @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isOpen])
+}
+
+// "Предложить улучшение": ideas and bug reports about the portal, read by the admins.
+model Suggestion {
+  id       String           @id @default(cuid())
+  kind     SuggestionKind   @default(IDEA)
+  text     String
+  // The page the author was on when they pressed the button.
+  pagePath String?
+  status   SuggestionStatus @default(NEW)
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
 }

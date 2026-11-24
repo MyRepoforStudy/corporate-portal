@@ -7,6 +7,7 @@ const ADMIN_LINKS = [
   { href: "/admin", label: "Обзор", adminOnly: false },
   { href: "/admin/news", label: "Новости", adminOnly: false },
   { href: "/admin/announcements", label: "Объявления", adminOnly: false },
+  { href: "/admin/vacancies", label: "Вакансии", adminOnly: false },
   { href: "/admin/about", label: "О нас", adminOnly: false },
   { href: "/admin/compass", label: "Компас новичка", adminOnly: false },
   { href: "/admin/departments", label: "Отделы", adminOnly: false },
@@ -18,6 +19,7 @@ const ADMIN_LINKS = [
   { href: "/admin/bookings", label: "Бронирования", adminOnly: true },
   { href: "/admin/users", label: "Пользователи", adminOnly: true },
   { href: "/admin/appearance", label: "Оформление", adminOnly: true },
+  { href: "/admin/suggestions", label: "Предложения", adminOnly: true },
   { href: "/admin/audit-log", label: "Журнал", adminOnly: true },
 ];
 

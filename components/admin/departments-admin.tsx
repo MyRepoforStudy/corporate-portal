@@ -4,6 +4,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import type { Department } from "@prisma/client";
 import { useCrudList } from "@/lib/hooks/use-crud-list";
 import { DepartmentHeadPicker, type EmployeeOption } from "@/components/admin/department-head-picker";
+import { DepartmentIcon } from "@/components/org-structure/department-icon";
+import { DEPARTMENT_ICONS, autoDepartmentIconKey, departmentIconOption } from "@/lib/department-icons";
 
 type DepartmentWithCount = Department & {
   _count: { employees: number };
@@ -30,7 +32,8 @@ function buildLabels(departments: DepartmentWithCount[]): Map<string, string> {
   return labels;
 }
 
-const emptyForm = { name: "", parentId: "", order: "0", isPublished: true };
+// icon "" = picked from the name (see lib/department-icons.ts)
+const emptyForm = { name: "", parentId: "", order: "0", isPublished: true, icon: "" };
 
 export function DepartmentsAdmin() {
   const { items, isLoading, create, update, remove } =
@@ -55,6 +58,7 @@ export function DepartmentsAdmin() {
       headEmployeeId: headEmployee?.id ?? null,
       order: Number(form.order),
       isPublished: form.isPublished,
+      icon: form.icon || null,
     };
     const result = editingId ? await update(editingId, payload) : await create(payload);
     if (result) {
@@ -73,6 +77,7 @@ export function DepartmentsAdmin() {
       parentId: dept.parentId ?? "",
       order: String(dept.order),
       isPublished: dept.isPublished,
+      icon: dept.icon ?? "",
     });
     setHeadEmployee(dept.headEmployee);
   }
@@ -128,6 +133,26 @@ export function DepartmentsAdmin() {
           <DepartmentHeadPicker value={headEmployee} onChange={setHeadEmployee} />
         </div>
         <div>
+          <label className="mb-1 block text-sm text-gray-700">Иконка на оргструктуре</label>
+          <div className="flex items-center gap-2">
+            <DepartmentIcon department={{ name: form.name, icon: form.icon || null }} size={38} />
+            <select
+              value={form.icon}
+              onChange={(e) => setForm({ ...form, icon: e.target.value })}
+              className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
+            >
+              <option value="">
+                Авто по названию — {departmentIconOption(autoDepartmentIconKey(form.name))?.label ?? "здание"}
+              </option>
+              {DEPARTMENT_ICONS.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div>
           <label className="mb-1 block text-sm text-gray-700">Порядок</label>
           <input
             type="number"
@@ -172,6 +197,7 @@ export function DepartmentsAdmin() {
           {sorted.map((dept) => (
             <div key={dept.id} className="flex items-center justify-between px-4 py-2.5">
               <div className="flex items-center gap-2">
+                <DepartmentIcon department={dept} size={26} />
                 <span className="text-sm text-gray-800">{labels.get(dept.id)}</span>
                 {!dept.isPublished && (
                   <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">

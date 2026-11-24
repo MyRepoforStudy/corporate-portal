@@ -7,6 +7,7 @@ import { IconSidebar } from "@/components/layout/icon-sidebar";
 import { SideDecoration } from "@/components/layout/side-decoration";
 import { PortalBackground } from "@/components/layout/portal-background";
 import { ToastProvider } from "@/components/ui/toast-provider";
+import { SuggestionProvider } from "@/components/layout/suggestion-button";
 import { getAppearance } from "@/lib/appearance-db";
 import { getLocale, getDictionary } from "@/lib/i18n";
 import { getTheme } from "@/lib/theme";
@@ -38,27 +39,29 @@ export default async function PortalLayout({
 
   return (
     <ToastProvider>
-      <PortalBackground appearance={appearance} />
-      <SideDecoration />
-      <div className="min-h-screen">
-        <Header
-          session={session}
-          dict={dict}
-          locale={locale}
-          theme={theme}
-          photoUrl={user?.employee?.photoUrl ?? null}
-          departmentName={user?.employee?.department.name ?? null}
-        />
-        <div className="mx-auto flex max-w-[1600px]">
-          <IconSidebar
+      <SuggestionProvider dict={dict.suggestion}>
+        <PortalBackground appearance={appearance} />
+        <SideDecoration />
+        <div className="min-h-screen">
+          <Header
+            session={session}
             dict={dict}
-            canAccessAdmin={session.user.role === "ADMIN" || session.user.role === "HR"}
-            canBook={canBook}
-            resourceLinks={resourceLinks}
+            locale={locale}
+            theme={theme}
+            photoUrl={user?.employee?.photoUrl ?? null}
+            departmentName={user?.employee?.department.name ?? null}
           />
-          <main className="min-w-0 flex-1 px-6 py-6 lg:px-10">{children}</main>
+          <div className="mx-auto flex max-w-[1600px]">
+            <IconSidebar
+              dict={dict}
+              canAccessAdmin={session.user.role === "ADMIN" || session.user.role === "HR"}
+              canBook={canBook}
+              resourceLinks={resourceLinks}
+            />
+            <main className="min-w-0 flex-1 px-6 py-6 lg:px-10">{children}</main>
+          </div>
         </div>
-      </div>
+      </SuggestionProvider>
     </ToastProvider>
   );
 }
