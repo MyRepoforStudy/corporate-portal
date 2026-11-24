@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Eye, Heart, MessageCircle, Newspaper, Paperclip, Pin, X } from "lucide-react";
+import { Eye, Heart, Maximize2, MessageCircle, Newspaper, Paperclip, Pin, X } from "lucide-react";
 import type { News, NewsCategory } from "@prisma/client";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { formatDateLong } from "@/lib/i18n/format";
 import { useModalClose } from "@/lib/hooks/use-modal-close";
+import { AdaptiveImage } from "@/components/home/adaptive-image";
 
 const RECENT_THRESHOLD_MS = 48 * 60 * 60 * 1000;
 
@@ -107,12 +108,7 @@ function NewsCard({
       className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border border-gray-200 bg-white transition hover:border-brand-300 hover:shadow-sm"
     >
       {item.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={item.imageUrl}
-          alt=""
-          className={`w-full object-cover ${isLarge ? "h-56 sm:h-72" : "h-36"}`}
-        />
+        <AdaptiveImage key={item.imageUrl} src={item.imageUrl} className={`w-full ${isLarge ? "h-56 sm:h-72" : "h-36"}`} />
       ) : (
         <div className={`flex w-full items-center justify-center bg-gray-100 ${isLarge ? "h-56 sm:h-72" : "h-36"}`}>
           <Newspaper className={isLarge ? "h-12 w-12 text-gray-300" : "h-8 w-8 text-gray-300"} aria-hidden="true" />
@@ -220,6 +216,35 @@ function CompactNewsCard({
   );
 }
 
+/** The news picture at its own size: the whole of it, scrolling down for a tall infographic. */
+function ImageViewer({ src, closeLabel, onClose }: { src: string; closeLabel: string; onClose: () => void }) {
+  const { closing, close } = useModalClose(onClose);
+  return (
+    <div
+      className={`modal-overlay fixed inset-0 z-50 overflow-y-auto bg-black/80 ${closing ? "is-closing" : ""}`}
+      onClick={close}
+    >
+      <button
+        type="button"
+        onClick={close}
+        aria-label={closeLabel}
+        className="fixed right-4 top-4 z-10 rounded-full bg-black/40 p-1.5 text-white/90 hover:text-white"
+      >
+        <X className="h-6 w-6" aria-hidden="true" />
+      </button>
+      <div className="flex min-h-full items-center justify-center p-4 sm:p-10">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt=""
+          onClick={(e) => e.stopPropagation()}
+          className="modal-panel h-auto w-auto max-w-full rounded-lg shadow-2xl"
+        />
+      </div>
+    </div>
+  );
+}
+
 function NewsDetailModal({
   item,
   locale,
@@ -241,6 +266,7 @@ function NewsDetailModal({
   const [commentText, setCommentText] = useState("");
   const [isPosting, setIsPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isImageOpen, setIsImageOpen] = useState(false);
   const viewedRef = useRef(false);
   const likedByMe = item.likes.length > 0;
   const { closing, close } = useModalClose(onClose);
@@ -288,119 +314,138 @@ function NewsDetailModal({
     onCommentCountChange(-1);
   }
 
+  // The full-size viewer is a sibling of the overlay, not inside it: a click in the viewer must not reach the
+  // overlay's "close the news" handler.
   return (
-    <div
-      className={`modal-overlay fixed inset-0 z-20 flex items-center justify-center bg-black/30 p-4 ${closing ? "is-closing" : ""}`}
-      onClick={close}
-    >
+    <>
       <div
-        className="modal-panel max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-xl"
-        onClick={(e) => e.stopPropagation()}
+        className={`modal-overlay fixed inset-0 z-20 flex items-center justify-center bg-black/30 p-4 ${closing ? "is-closing" : ""}`}
+        onClick={close}
       >
-        {item.imageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.imageUrl} alt="" className="max-h-[50vh] w-full bg-gray-50 object-contain" />
-        )}
-        <div className="p-6">
-          <div className="mb-2 flex items-start justify-between gap-3">
-            <h2 className="text-lg font-semibold text-gray-900">{item.title}</h2>
+        <div
+          className="modal-panel max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {item.imageUrl && (
+            // At its own proportions, never stretched, at most the width of the window and 70% of the screen height;
+            // a click opens it at full size.
             <button
               type="button"
-              onClick={close}
-              aria-label={common.close}
-              className="shrink-0 text-gray-400 hover:text-gray-600"
+              onClick={() => setIsImageOpen(true)}
+              aria-label={common.openPhoto}
+              className="group relative block w-full bg-gray-50"
             >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-          <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-            <span>{formatDateLong(item.createdAt, locale, true)}</span>
-            {item.category && (
-              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">
-                {item.category.name}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={item.imageUrl} alt="" className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full" />
+              <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-black/50 p-1.5 text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
+                <Maximize2 className="h-4 w-4" aria-hidden="true" />
               </span>
-            )}
-          </div>
-          <p className="whitespace-pre-line text-sm text-gray-700">{item.content}</p>
-          <DocumentLink item={item} documentFallback={common.document} />
-
-          <div className="mt-4 flex items-center gap-4 border-y border-gray-100 py-3 text-sm text-gray-600">
-            <span className="flex items-center gap-1.5" aria-label={dict.viewsAriaLabel}>
-              <Eye className="h-4 w-4" aria-hidden="true" />
-              {item.views}
-            </span>
-            <button
-              type="button"
-              onClick={onToggleLike}
-              aria-label={dict.likesAriaLabel}
-              className={`flex items-center gap-1.5 transition ${
-                likedByMe ? "text-brand-600" : "hover:text-brand-600"
-              }`}
-            >
-              <LikeHeart liked={likedByMe} className="h-4 w-4" />
-              {item._count.likes}
             </button>
-            <span className="flex items-center gap-1.5" aria-label={dict.commentsAriaLabel}>
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              {item._count.comments}
-            </span>
-          </div>
-
-          <div className="mt-4">
-            <h3 className="mb-2 text-sm font-medium text-gray-900">{dict.commentsTitle}</h3>
-            {comments === null ? (
-              <div className="space-y-2">
-                {Array.from({ length: 2 }).map((_, i) => (
-                  <div key={i} className="skeleton-shimmer h-8 rounded bg-gray-100" />
-                ))}
-              </div>
-            ) : comments.length === 0 ? (
-              <p className="text-sm text-gray-500">{dict.commentEmpty}</p>
-            ) : (
-              <ul className="space-y-3">
-                {comments.map((c) => (
-                  <li key={c.id} className="rounded-md bg-gray-50 p-2.5 text-sm">
-                    <div className="mb-0.5 flex items-center justify-between gap-2">
-                      <span className="font-medium text-gray-900">{c.author.displayName}</span>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="text-xs text-gray-500">{formatDateLong(c.createdAt, locale, true)}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteComment(c.id)}
-                          aria-label={common.close}
-                          className="text-gray-400 hover:text-red-600 dark:hover:text-red-400"
-                        >
-                          <X className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-                    <p className="whitespace-pre-line text-gray-700">{c.content}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <form onSubmit={handleAddComment} className="mt-3 flex gap-2">
-              <input
-                type="text"
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                placeholder={dict.commentPlaceholder}
-                className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-              />
+          )}
+          <div className="p-6">
+            <div className="mb-2 flex items-start justify-between gap-3">
+              <h2 className="text-lg font-semibold text-gray-900">{item.title}</h2>
               <button
-                type="submit"
-                disabled={isPosting || !commentText.trim()}
-                className="shrink-0 rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                type="button"
+                onClick={close}
+                aria-label={common.close}
+                className="shrink-0 text-gray-400 hover:text-gray-600"
               >
-                {isPosting ? dict.commentSubmitting : dict.commentSubmit}
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
-            </form>
-            {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+            </div>
+            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+              <span>{formatDateLong(item.createdAt, locale, true)}</span>
+              {item.category && (
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">
+                  {item.category.name}
+                </span>
+              )}
+            </div>
+            <p className="whitespace-pre-line text-sm text-gray-700">{item.content}</p>
+            <DocumentLink item={item} documentFallback={common.document} />
+
+            <div className="mt-4 flex items-center gap-4 border-y border-gray-100 py-3 text-sm text-gray-600">
+              <span className="flex items-center gap-1.5" aria-label={dict.viewsAriaLabel}>
+                <Eye className="h-4 w-4" aria-hidden="true" />
+                {item.views}
+              </span>
+              <button
+                type="button"
+                onClick={onToggleLike}
+                aria-label={dict.likesAriaLabel}
+                className={`flex items-center gap-1.5 transition ${
+                  likedByMe ? "text-brand-600" : "hover:text-brand-600"
+                }`}
+              >
+                <LikeHeart liked={likedByMe} className="h-4 w-4" />
+                {item._count.likes}
+              </button>
+              <span className="flex items-center gap-1.5" aria-label={dict.commentsAriaLabel}>
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                {item._count.comments}
+              </span>
+            </div>
+
+            <div className="mt-4">
+              <h3 className="mb-2 text-sm font-medium text-gray-900">{dict.commentsTitle}</h3>
+              {comments === null ? (
+                <div className="space-y-2">
+                  {Array.from({ length: 2 }).map((_, i) => (
+                    <div key={i} className="skeleton-shimmer h-8 rounded bg-gray-100" />
+                  ))}
+                </div>
+              ) : comments.length === 0 ? (
+                <p className="text-sm text-gray-500">{dict.commentEmpty}</p>
+              ) : (
+                <ul className="space-y-3">
+                  {comments.map((c) => (
+                    <li key={c.id} className="rounded-md bg-gray-50 p-2.5 text-sm">
+                      <div className="mb-0.5 flex items-center justify-between gap-2">
+                        <span className="font-medium text-gray-900">{c.author.displayName}</span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="text-xs text-gray-500">{formatDateLong(c.createdAt, locale, true)}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteComment(c.id)}
+                            aria-label={common.close}
+                            className="text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="whitespace-pre-line text-gray-700">{c.content}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <form onSubmit={handleAddComment} className="mt-3 flex gap-2">
+                <input
+                  type="text"
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  placeholder={dict.commentPlaceholder}
+                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                />
+                <button
+                  type="submit"
+                  disabled={isPosting || !commentText.trim()}
+                  className="shrink-0 rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {isPosting ? dict.commentSubmitting : dict.commentSubmit}
+                </button>
+              </form>
+              {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+            </div>
           </div>
         </div>
       </div>
-    </div>
+      {isImageOpen && item.imageUrl && (
+        <ImageViewer src={item.imageUrl} closeLabel={common.close} onClose={() => setIsImageOpen(false)} />
+      )}
+    </>
   );
 }
 

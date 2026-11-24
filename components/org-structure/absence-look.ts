@@ -1,4 +1,4 @@
-import { Baby, Palmtree, Thermometer, type LucideIcon } from "lucide-react";
+import { Baby, Cross, Palmtree, type LucideIcon } from "lucide-react";
 import type { AbsenceKind, CurrentAbsence } from "@/lib/absence";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { formatDateUntil } from "@/lib/i18n/format";
@@ -28,13 +28,14 @@ export const ABSENCE_LOOK: Record<AbsenceKind, AbsenceLook> = {
     watermark: "text-amber-400/25 dark:text-amber-300/15",
     text: "text-amber-700 dark:text-amber-300",
   },
+  // A pharmacy cross, green like a pharmacy sign (a red one would look like the Red Cross emblem).
   SICK_LEAVE: {
-    icon: Thermometer,
-    border: "border-rose-200 dark:border-rose-900/70",
-    bg: "bg-rose-50 dark:bg-rose-950/40",
-    badge: "bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200",
-    watermark: "text-rose-400/25 dark:text-rose-300/15",
-    text: "text-rose-700 dark:text-rose-300",
+    icon: Cross,
+    border: "border-emerald-200 dark:border-emerald-900/70",
+    bg: "bg-emerald-50 dark:bg-emerald-950/40",
+    badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200",
+    watermark: "text-emerald-500/25 dark:text-emerald-300/15",
+    text: "text-emerald-700 dark:text-emerald-300",
   },
   MATERNITY: {
     icon: Baby,
