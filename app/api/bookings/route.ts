@@ -5,6 +5,7 @@ import { createBookingSchema } from "@/lib/validations/booking";
 import { createBookingWithOverlapCheck, createRecurringBookings } from "@/lib/booking";
 import { notifyUser } from "@/lib/notifications";
 import { formatTime } from "@/lib/booking-time";
+import { escapeHtml } from "@/lib/escape-html";
 
 export async function GET(request: NextRequest) {
   try {
@@ -58,13 +59,13 @@ function bookingEmailHtml(booking: {
 
   return `
     <div style="font-family:Arial,sans-serif;max-width:480px;">
-      <p style="color:#111827;">${intro}</p>
+      <p style="color:#111827;">${escapeHtml(intro)}</p>
       <table style="border-collapse:collapse;font-size:14px;">
-        ${row("Тема", `<strong>${booking.topic}</strong>`)}
-        ${row("Переговорная", booking.room.name)}
+        ${row("Тема", `<strong>${escapeHtml(booking.topic)}</strong>`)}
+        ${row("Переговорная", escapeHtml(booking.room.name))}
         ${row("Дата", date)}
         ${row("Время", time)}
-        ${row("Организатор", booking.organizer.displayName)}
+        ${row("Организатор", escapeHtml(booking.organizer.displayName))}
       </table>
       <p style="margin-top:16px;">
         <a href="${(process.env.NEXTAUTH_URL ?? "").replace(/\/$/, "")}/bookings/mine" style="color:#d80010;">Мои брони →</a>
