@@ -8,6 +8,8 @@ import { TipsGrid } from "@/components/compass/tips-grid";
 import { ResourceSection } from "@/components/compass/resource-section";
 import { HelpSection, type HelpContact } from "@/components/compass/help-section";
 import { FaqSection } from "@/components/compass/faq-section";
+import { getCompassHelp, legacyHelpDepartments } from "@/lib/compass-help-db";
+import { findManager } from "@/lib/compass-manager";
 
 export const dynamic = "force-dynamic";
 
@@ -25,13 +27,7 @@ export default async function CompassPage() {
 
   const employee = user.employee;
 
-  const [department, colleagues, hrDepartment, itDepartment, resourceLinks, tips, faqItems] = await Promise.all([
-    employee
-      ? prisma.department.findUnique({
-          where: { id: employee.departmentId },
-          include: { headEmployee: { include: { position: true } } },
-        })
-      : Promise.resolve(null),
+  const [colleagues, helpSettings, manager, resourceLinks, tips, faqItems] = await Promise.all([
     employee
       ? prisma.employee.findMany({
           where: { departmentId: employee.departmentId, id: { not: employee.id } },
@@ -40,34 +36,46 @@ export default async function CompassPage() {
           take: 6,
         })
       : Promise.resolve([]),
-    prisma.department.findFirst({
-      where: { name: { contains: "HR", mode: "insensitive" } },
-      include: { headEmployee: { include: { position: true } } },
-    }),
-    prisma.department.findFirst({
-      where: { name: { contains: "IT", mode: "insensitive" } },
-      include: { headEmployee: { include: { position: true } } },
-    }),
+    getCompassHelp(),
+    employee ? findManager(employee) : Promise.resolve(null),
     prisma.resourceLink.findMany({ orderBy: [{ order: "asc" }, { title: "asc" }] }),
     prisma.compassTip.findMany({ orderBy: [{ order: "asc" }, { createdAt: "asc" }] }),
     prisma.faqItem.findMany({ orderBy: [{ order: "asc" }, { createdAt: "asc" }] }),
   ]);
 
+  // "Тебе помогут": the cards set in Admin -> Компас новичка; until they are saved - HR and IT found by department
+  // name, as before. "Ваш руководитель" is always automatic (see lib/compass-manager.ts).
   const managerContact: HelpContact = {
     label: dict.compass.helpManagerLabel,
-    employee: department?.headEmployee ?? null,
+    employee: manager,
     fallbackText: dict.compass.helpManagerFallback,
   };
-  const hrContact: HelpContact = {
-    label: dict.compass.helpHrLabel,
-    employee: hrDepartment?.headEmployee ?? null,
-    fallbackText: dict.compass.helpHrFallback,
-  };
-  const itContact: HelpContact = {
-    label: dict.compass.helpItLabel,
-    employee: itDepartment?.headEmployee ?? null,
-    fallbackText: dict.compass.helpItFallback,
-  };
+  let helpContacts: HelpContact[];
+  if (helpSettings) {
+    const ids = helpSettings.cards.map((card) => card.employeeId).filter((id): id is string => Boolean(id));
+    const people = ids.length
+      ? await prisma.employee.findMany({ where: { id: { in: ids } }, include: { position: true } })
+      : [];
+    const byId = new Map(people.map((person) => [person.id, person]));
+    helpContacts = helpSettings.cards
+      .map((card) => ({
+        label: card.title,
+        employee: card.employeeId ? byId.get(card.employeeId) ?? null : null,
+        text: card.text,
+        email: card.email,
+        phone: card.phone,
+      }))
+      // a card whose only content was an employee who has since left disappears instead of showing an empty box
+      .filter((card) => card.employee || card.text || card.email || card.phone);
+    if (helpSettings.showManager) helpContacts.push(managerContact);
+  } else {
+    const { hrHead, itHead } = await legacyHelpDepartments();
+    helpContacts = [
+      { label: dict.compass.helpHrLabel, employee: hrHead, fallbackText: dict.compass.helpHrFallback },
+      { label: dict.compass.helpItLabel, employee: itHead, fallbackText: dict.compass.helpItFallback },
+      managerContact,
+    ];
+  }
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -109,12 +117,14 @@ export default async function CompassPage() {
         openLabel={dict.compass.openButton}
       />
 
-      <HelpSection
-        contacts={[hrContact, itContact, managerContact]}
-        title={dict.compass.helpTitle}
-        subtitle={dict.compass.helpSubtitle}
-        contactLabel={dict.compass.contactButton}
-      />
+      {helpContacts.length > 0 && (
+        <HelpSection
+          contacts={helpContacts}
+          title={dict.compass.helpTitle}
+          subtitle={dict.compass.helpSubtitle}
+          contactLabel={dict.compass.contactButton}
+        />
+      )}
 
       <FaqSection items={faqItems} title={dict.compass.faqTitle} emptyText={dict.compass.faqEmpty} />
     </div>
