@@ -44,11 +44,13 @@ export default async function VacanciesPage() {
         closesAt: posting.closesAt?.toISOString() ?? null,
         createdAt: posting.createdAt.toISOString(),
         department: posting.department,
+        imageUrl: posting.imageUrl,
       }))}
       canApply={Boolean(settings.hrEmail) && isEmailConfigured()}
       applicant={applicantFromUser(user)}
       locale={locale}
       dict={dict.vacancies}
+      common={dict.common}
     />
   );
 }

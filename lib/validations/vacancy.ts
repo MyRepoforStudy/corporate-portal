@@ -31,6 +31,15 @@ export const jobPostingSchema = z.object({
     .min(10, "Опишите вакансию: минимум 10 символов")
     .max(20000, "Описание длиннее 20 000 символов"),
   closesAt: optionalDay,
+  // A photo uploaded to this portal (Admin -> Вакансии -> «Обложка»), nothing from outside.
+  imageUrl: z
+    .string()
+    .trim()
+    .regex(/^\/uploads\/[\w.-]+$/, "Обложка: загрузите картинку через кнопку «Загрузить»")
+    .nullable()
+    .optional()
+    .or(z.literal(""))
+    .transform((value) => value || null),
   isOpen: z.boolean().default(true),
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, AlertTriangle, Mail, Send } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { CheckCircle2, AlertTriangle, ImagePlus, Mail, Send } from "lucide-react";
 import type { JobPosting } from "@prisma/client";
 import { useCrudList } from "@/lib/hooks/use-crud-list";
 import { useToast } from "@/components/ui/toast-provider";
@@ -22,9 +22,24 @@ const emptyForm = {
   location: "",
   description: "",
   closesAt: "",
+  /** The cover photo (/uploads/...), "" = none. */
+  imageUrl: "",
   isOpen: true,
 };
 type Form = typeof emptyForm;
+
+const IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
+
+/** Uploads a photo for a vacancy; returns its address, or the reason it was refused. */
+async function uploadPhoto(file: File): Promise<{ url: string } | { error: string }> {
+  const body = new FormData();
+  body.append("image", file);
+  const res = await fetch("/api/admin/vacancies/upload", { method: "POST", body }).catch(() => null);
+  if (!res || !res.ok) {
+    return { error: (res && (await res.json().catch(() => null))?.error) || "Не удалось загрузить фото" };
+  }
+  return { url: (await res.json()).url as string };
+}
 
 /** A deadline is stored as 00:00 UTC of its day: "2026-12-01T00:00:00.000Z" -> "2026-12-01". */
 const dayInput = (value: Date | string | null) => (value ? new Date(value).toISOString().slice(0, 10) : "");
@@ -41,6 +56,7 @@ function toPayload(form: Form) {
     location: form.location || null,
     description: form.description,
     closesAt: form.closesAt || null,
+    imageUrl: form.imageUrl || null,
     isOpen: form.isOpen,
   };
 }
@@ -215,7 +231,11 @@ export function VacanciesAdmin({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [uploading, setUploading] = useState<"cover" | "inline" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const coverInput = useRef<HTMLInputElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     fetch("/api/departments")
@@ -240,6 +260,36 @@ export function VacanciesAdmin({
     setPreview(false);
   }
 
+  async function setCover(file: File) {
+    setError(null);
+    setUploading("cover");
+    const result = await uploadPhoto(file);
+    setUploading(null);
+    if (coverInput.current) coverInput.current.value = "";
+    if ("error" in result) setError(result.error);
+    else setForm((current) => ({ ...current, imageUrl: result.url }));
+  }
+
+  /** Uploads a photo and puts ![](address) on a line of its own at the cursor (at the end while previewing). */
+  async function insertPhoto(file: File) {
+    setError(null);
+    setUploading("inline");
+    const result = await uploadPhoto(file);
+    setUploading(null);
+    if (photoInput.current) photoInput.current.value = "";
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+    const area = preview ? null : descriptionRef.current;
+    setForm((current) => {
+      const text = current.description;
+      const before = text.slice(0, area ? area.selectionStart : text.length).replace(/\s+$/, "");
+      const after = text.slice(area ? area.selectionEnd : text.length).replace(/^\s+/, "");
+      return { ...current, description: `${before}${before ? "\n\n" : ""}![](${result.url})${after ? "\n\n" : ""}${after}` };
+    });
+  }
+
   function startEdit(posting: Posting) {
     setEditingId(posting.id);
     setError(null);
@@ -250,6 +300,7 @@ export function VacanciesAdmin({
       location: posting.location ?? "",
       description: posting.description,
       closesAt: dayInput(posting.closesAt),
+      imageUrl: posting.imageUrl ?? "",
       isOpen: posting.isOpen,
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -271,6 +322,7 @@ export function VacanciesAdmin({
         location: posting.location ?? "",
         description: posting.description,
         closesAt: dayInput(posting.closesAt),
+        imageUrl: posting.imageUrl ?? "",
         isOpen: !posting.isOpen,
       })
     );
@@ -353,15 +405,82 @@ export function VacanciesAdmin({
         </div>
 
         <div>
-          <div className="mb-1 flex items-center justify-between">
-            <span className="text-xs text-gray-500">Описание: обязанности, требования, условия</span>
+          <span className="mb-1 block text-xs text-gray-500">
+            Обложка (необязательно): картинка сверху вакансии; вертикальная или широкая показывается целиком
+          </span>
+          {form.imageUrl ? (
+            <div className="flex flex-wrap items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={form.imageUrl}
+                alt=""
+                className="h-24 w-40 rounded-md border border-gray-200 bg-gray-50 object-contain"
+              />
+              <button
+                type="button"
+                disabled={uploading !== null}
+                onClick={() => coverInput.current?.click()}
+                className="text-sm text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300"
+              >
+                {uploading === "cover" ? "Загрузка..." : "Заменить"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, imageUrl: "" })}
+                className="text-sm text-red-600 hover:underline dark:text-red-400"
+              >
+                Убрать
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
-              onClick={() => setPreview((value) => !value)}
-              className="text-xs font-medium text-brand-700 hover:underline dark:text-brand-300"
+              disabled={uploading !== null}
+              onClick={() => coverInput.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
             >
-              {preview ? "Редактировать" : "Предпросмотр"}
+              <ImagePlus className="h-4 w-4" aria-hidden="true" />
+              {uploading === "cover" ? "Загрузка..." : "Загрузить обложку"}
             </button>
+          )}
+          <input
+            ref={coverInput}
+            type="file"
+            accept={IMAGE_TYPES}
+            className="hidden"
+            onChange={(e) => e.target.files?.[0] && setCover(e.target.files[0])}
+          />
+          <p className="mt-1 text-xs text-gray-500">PNG, JPEG, WEBP или GIF, до 5 МБ.</p>
+        </div>
+
+        <div>
+          <div className="mb-1 flex items-center justify-between gap-3">
+            <span className="text-xs text-gray-500">Описание: обязанности, требования, условия</span>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                disabled={uploading !== null}
+                onClick={() => photoInput.current?.click()}
+                className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300"
+              >
+                <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                {uploading === "inline" ? "Загрузка..." : "Вставить фото"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreview((value) => !value)}
+                className="text-xs font-medium text-brand-700 hover:underline dark:text-brand-300"
+              >
+                {preview ? "Редактировать" : "Предпросмотр"}
+              </button>
+            </div>
+            <input
+              ref={photoInput}
+              type="file"
+              accept={IMAGE_TYPES}
+              className="hidden"
+              onChange={(e) => e.target.files?.[0] && insertPhoto(e.target.files[0])}
+            />
           </div>
           {preview ? (
             <div className="min-h-[12rem] rounded-md border border-gray-200 px-3 py-2">
@@ -373,6 +492,7 @@ export function VacanciesAdmin({
             </div>
           ) : (
             <textarea
+              ref={descriptionRef}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               rows={12}
@@ -390,7 +510,9 @@ export function VacanciesAdmin({
 - пункт списка
 1. пункт нумерованного списка
 > важное замечание (выноска)
-**жирный текст**   [ссылка](https://example.com)`}</pre>
+**жирный текст**   [ссылка](https://example.com)
+![подпись](/uploads/...)   фото: кнопка «Вставить фото» делает это сама.
+Фото в начале текста встаёт справа от текста; несколько фото в одной строке — в ряд.`}</pre>
           </details>
         </div>
 
@@ -425,7 +547,16 @@ export function VacanciesAdmin({
           {items.map((posting) => (
             <div key={posting.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
               <div className="flex min-w-0 flex-1 items-center gap-3">
-                {posting.department && <DepartmentIcon department={posting.department} size={32} />}
+                {posting.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={posting.imageUrl}
+                    alt=""
+                    className="h-8 w-12 shrink-0 rounded border border-gray-200 bg-gray-50 object-cover"
+                  />
+                ) : (
+                  posting.department && <DepartmentIcon department={posting.department} size={32} />
+                )}
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-900">
                     {posting.title}

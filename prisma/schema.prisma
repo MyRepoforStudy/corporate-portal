@@ -501,8 +501,10 @@ model JobPosting {
   departmentId String?
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   location     String?
-  // Simple Markdown, rendered like the texts of "О нас" (components/about/rich-text.tsx).
+  // Simple Markdown, rendered like the texts of "О нас" (components/about/rich-text.tsx); may hold photos too.
   description  String
+  // Cover photo at the top of the vacancy (/uploads/...), null = none.
+  imageUrl     String?
   // Applications are accepted until the end of this day (null = no deadline).
   closesAt     DateTime?
   isOpen       Boolean     @default(true)
