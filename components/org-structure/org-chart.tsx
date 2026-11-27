@@ -294,43 +294,52 @@ export function OrgChart({
   // Three or more people under the head stand side by side, three to a row (e.g. the deputy chairmen of the
   // Board all on one level), in a wider block; a row that is not full is centered.
   const wideStaff = staff.length >= 3;
+  // The first screen starts right with the chairman: no path line and no "Правление" bar above him (both only
+  // repeated the name of the top department); inside a department both are back.
+  const atTop = path.length === 1 && !isSyntheticRoot;
 
   return (
     <div className="space-y-6">
       <OrgStructureSearch onSelect={goTo} dict={dict} />
 
-      <nav className="flex flex-wrap items-center gap-1 text-sm">
-        {path.map((node, i) => (
-          <span key={node.id} className="flex items-center gap-1">
-            {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-gray-300" aria-hidden="true" />}
-            {i === path.length - 1 ? (
-              <span className="font-medium text-gray-900">{node.name}</span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => goTo(node.id === effectiveRoot.id ? null : node.id)}
-                className="text-gray-500 hover:text-brand-700 hover:underline dark:hover:text-brand-300"
-              >
-                {node.name}
-              </button>
-            )}
-          </span>
-        ))}
-      </nav>
+      {path.length > 1 && (
+        <nav className="flex flex-wrap items-center gap-1 text-sm">
+          {path.map((node, i) => (
+            <span key={node.id} className="flex items-center gap-1">
+              {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-gray-300" aria-hidden="true" />}
+              {i === path.length - 1 ? (
+                <span className="font-medium text-gray-900">{node.name}</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => goTo(node.id === effectiveRoot.id ? null : node.id)}
+                  className="text-gray-500 hover:text-brand-700 hover:underline dark:hover:text-brand-300"
+                >
+                  {node.name}
+                </button>
+              )}
+            </span>
+          ))}
+        </nav>
+      )}
 
       <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white p-8">
         <div key={currentNode.id} className="flex min-w-fit flex-col items-center">
-          <div className="w-full max-w-2xl">
-            {isSyntheticRoot ? (
-              <RootBox node={currentNode} delay={0} />
-            ) : (
-              <CurrentDeptBar node={currentNode} />
-            )}
-          </div>
+          {!atTop && (
+            <div className="w-full max-w-2xl">
+              {isSyntheticRoot ? (
+                <RootBox node={currentNode} delay={0} />
+              ) : (
+                <CurrentDeptBar node={currentNode} />
+              )}
+            </div>
+          )}
 
           {head && (
-            <div className="mt-4 w-full max-w-2xl">
-              <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">{dict.headLabel}</p>
+            <div className={`w-full max-w-2xl ${atTop ? "" : "mt-4"}`}>
+              {!atTop && (
+                <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">{dict.headLabel}</p>
+              )}
               <EmployeeCard
                 employee={head}
                 locale={locale}
