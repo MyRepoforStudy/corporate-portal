@@ -24,17 +24,14 @@ export async function PATCH(
       entityType: "Employee",
       entityId: employee.id,
       summary:
-        `Изменён отпуск сотрудника «${employee.fullName}»: ${data.vacationDaysUsed}/${data.vacationDaysTotal} дней; ` +
-        `отсутствие: ${{ VACATION: "отпуск", SICK_LEAVE: "больничный", MATERNITY: "декрет" }[employee.absenceType]}` +
+        `Изменено отсутствие сотрудника «${employee.fullName}»: ` +
+        `${{ VACATION: "отпуск", SICK_LEAVE: "больничный", MATERNITY: "декрет" }[employee.absenceType]}` +
         (employee.vacationStart || employee.vacationEnd
           ? ` ${employee.vacationStart?.toISOString().slice(0, 10) ?? "…"} — ${employee.vacationEnd?.toISOString().slice(0, 10) ?? "до особого распоряжения"}`
           : " не задано"),
     });
 
-    return NextResponse.json({
-      ...employee,
-      vacationDaysRemaining: employee.vacationDaysTotal - employee.vacationDaysUsed,
-    });
+    return NextResponse.json(employee);
   } catch (error) {
     return handleApiError(error);
   }

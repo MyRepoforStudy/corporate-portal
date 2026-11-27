@@ -225,8 +225,6 @@ export const ko: Dictionary = {
     location: "위치",
     workplace: "근무지",
     floor: "층",
-    vacationRemaining: "남은 연차",
-    vacationOf: "총 {total}일 중 (사용 {used}일)",
     editTitle: "프로필 수정",
     emailPlaceholder: "Email",
     phonePlaceholder: "휴대전화",
@@ -286,8 +284,7 @@ export const ko: Dictionary = {
   },
   hr: {
     title: "HR",
-    subtitle: "휴가, 소속 부서 및 HR 연락처",
-    vacationTitle: "휴가",
+    subtitle: "소속 부서 및 HR 연락처",
     notLinked: "프로필이 조직도의 직원 정보와 연결되어 있지 않습니다. HR에 문의하세요.",
     departmentTitle: "소속 부서",
     contactTitle: "HR 연락처",

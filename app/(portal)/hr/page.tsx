@@ -5,7 +5,6 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getLocale, getDictionary } from "@/lib/i18n";
 import { EmployeeCard } from "@/components/org-structure/employee-card";
-import { VacationCard } from "@/components/hr/vacation-card";
 import { hasBookingAccess } from "@/lib/booking-access";
 
 export const dynamic = "force-dynamic";
@@ -48,15 +47,7 @@ export default async function HrPage() {
         <p className="text-sm text-gray-500">{dict.hr.subtitle}</p>
       </div>
 
-      {employee ? (
-        <VacationCard
-          total={employee.vacationDaysTotal}
-          used={employee.vacationDaysUsed}
-          title={dict.hr.vacationTitle}
-          remainingLabel={dict.profile.vacationRemaining}
-          ofTemplate={dict.profile.vacationOf}
-        />
-      ) : (
+      {!employee && (
         <div className="rounded-lg border border-gray-200 bg-white p-5">
           <p className="text-sm text-gray-500">{dict.hr.notLinked}</p>
         </div>

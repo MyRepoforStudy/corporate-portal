@@ -70,9 +70,9 @@ export const employeeSchema = z.object({
     .transform((v) => (v === undefined ? undefined : v === "" ? null : v)),
 });
 
+// The absence window of an employee (Admin -> Сотрудники). The vacation day counters of the Employee table are
+// not edited for now: the vacation balance comes back in a later version.
 export const vacationSchema = z.object({
-  vacationDaysTotal: z.coerce.number().int("Должно быть целым числом").min(0).max(365),
-  vacationDaysUsed: z.coerce.number().int("Должно быть целым числом").min(0).max(365),
   vacationStart: z.coerce.date().nullable().optional(),
   vacationEnd: z.coerce.date().nullable().optional(),
   // What the window means: vacation, sick leave or maternity leave. Missing = leave as it is.

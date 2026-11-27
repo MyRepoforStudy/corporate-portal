@@ -51,8 +51,6 @@ export default async function ProfilePage() {
                       deskNumber: employee.workplace.deskNumber,
                     }
                   : null,
-                vacationDaysTotal: employee.vacationDaysTotal,
-                vacationDaysUsed: employee.vacationDaysUsed,
               }
             : null
         }

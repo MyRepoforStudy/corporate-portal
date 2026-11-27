@@ -23,20 +23,17 @@ const emptyForm = {
   location: "",
 };
 
-function VacationEditor({ employee, onSaved }: { employee: EmployeeWithRelations; onSaved: () => void }) {
+/** When and why the employee is away (vacation, sick leave, maternity leave): how the org chart marks them. */
+function AbsenceEditor({ employee, onSaved }: { employee: EmployeeWithRelations; onSaved: () => void }) {
   const initialStart = employee.vacationStart ? toDateInputValue(new Date(employee.vacationStart)) : "";
   const initialEnd = employee.vacationEnd ? toDateInputValue(new Date(employee.vacationEnd)) : "";
 
-  const [total, setTotal] = useState(String(employee.vacationDaysTotal));
-  const [used, setUsed] = useState(String(employee.vacationDaysUsed));
   const [start, setStart] = useState(initialStart);
   const [end, setEnd] = useState(initialEnd);
   const [type, setType] = useState<AbsenceType>(employee.absenceType);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isDirty =
-    Number(total) !== employee.vacationDaysTotal ||
-    Number(used) !== employee.vacationDaysUsed ||
     start !== initialStart ||
     end !== initialEnd ||
     type !== employee.absenceType;
@@ -48,8 +45,6 @@ function VacationEditor({ employee, onSaved }: { employee: EmployeeWithRelations
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        vacationDaysTotal: Number(total),
-        vacationDaysUsed: Number(used),
         vacationStart: start || null,
         vacationEnd: end || null,
         absenceType: type,
@@ -67,28 +62,7 @@ function VacationEditor({ employee, onSaved }: { employee: EmployeeWithRelations
   return (
     <div className="flex shrink-0 flex-col items-end gap-1 text-xs text-gray-600">
       <div className="flex items-center gap-1.5">
-        <span>Отпуск:</span>
-        <input
-          type="number"
-          min={0}
-          max={365}
-          value={used}
-          onChange={(e) => setUsed(e.target.value)}
-          className="w-14 rounded-md border border-gray-300 bg-white text-gray-900 px-1.5 py-1 text-center"
-          title="Использовано дней"
-        />
-        <span>/</span>
-        <input
-          type="number"
-          min={0}
-          max={365}
-          value={total}
-          onChange={(e) => setTotal(e.target.value)}
-          className="w-14 rounded-md border border-gray-300 bg-white text-gray-900 px-1.5 py-1 text-center"
-          title="Норма дней"
-        />
-      </div>
-      <div className="flex items-center gap-1.5">
+        <span>Отсутствие:</span>
         <select
           value={type}
           onChange={(e) => setType(e.target.value as AbsenceType)}
@@ -605,7 +579,7 @@ export function EmployeesAdmin() {
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-4">
-                <VacationEditor employee={employee} onSaved={reload} />
+                <AbsenceEditor employee={employee} onSaved={reload} />
                 <button
                   onClick={() => startEdit(employee)}
                   className="text-sm text-brand-700 hover:underline dark:text-brand-300"

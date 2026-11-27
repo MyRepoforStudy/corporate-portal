@@ -2,7 +2,6 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import type { Role } from "@prisma/client";
-import { VacationGauge } from "@/components/profile/vacation-gauge";
 import type { Dictionary } from "@/lib/i18n";
 
 interface Account {
@@ -23,8 +22,6 @@ interface EmployeeProfile {
   department: string;
   position: string;
   workplace: { building: string | null; floor: number; room: string; deskNumber: string } | null;
-  vacationDaysTotal: number;
-  vacationDaysUsed: number;
 }
 
 export function ProfileForm({
@@ -150,21 +147,6 @@ export function ProfileForm({
 
       {employee ? (
         <>
-          <div className="flex items-center gap-4 rounded-lg border border-gray-200 bg-white p-4">
-            <VacationGauge total={employee.vacationDaysTotal} used={employee.vacationDaysUsed} />
-            <div>
-              <p className="text-xs text-gray-500">{dict.vacationRemaining}</p>
-              <p className="mt-1 text-2xl font-semibold text-gray-900">
-                {employee.vacationDaysTotal - employee.vacationDaysUsed}{" "}
-                <span className="text-sm font-normal text-gray-500">
-                  {dict.vacationOf
-                    .replace("{total}", String(employee.vacationDaysTotal))
-                    .replace("{used}", String(employee.vacationDaysUsed))}
-                </span>
-              </p>
-            </div>
-          </div>
-
           <form
             onSubmit={handleSubmit}
             className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-white p-4 sm:grid-cols-2"

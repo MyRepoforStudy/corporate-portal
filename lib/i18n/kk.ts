@@ -225,8 +225,6 @@ export const kk: Dictionary = {
     location: "Орналасқан жері",
     workplace: "Жұмыс орны",
     floor: "қабат",
-    vacationRemaining: "Демалыс қалдығы",
-    vacationOf: "{total} күннен (пайдаланылған {used})",
     editTitle: "Профильді өзгерту",
     emailPlaceholder: "Email",
     phonePlaceholder: "Ұялы телефон",
@@ -286,8 +284,7 @@ export const kk: Dictionary = {
   },
   hr: {
     title: "HR",
-    subtitle: "Демалыс, сіздің бөліміңіз және HR байланыстары",
-    vacationTitle: "Демалыс",
+    subtitle: "Сіздің бөліміңіз және HR байланыстары",
     notLinked: "Профиль оргструктурадағы қызметкер жазбасына байланыстырылмаған. HR-ға хабарласыңыз.",
     departmentTitle: "Сіздің бөліміңіз",
     contactTitle: "HR байланысы",

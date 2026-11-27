@@ -223,8 +223,6 @@ export const ru = {
     location: "Локация",
     workplace: "Рабочее место",
     floor: "этаж",
-    vacationRemaining: "Остаток отпуска",
-    vacationOf: "из {total} дней (использовано {used})",
     editTitle: "Редактировать профиль",
     emailPlaceholder: "Email",
     phonePlaceholder: "Мобильный телефон",
@@ -284,8 +282,7 @@ export const ru = {
   },
   hr: {
     title: "HR",
-    subtitle: "Отпуск, ваш отдел и контакты HR",
-    vacationTitle: "Отпуск",
+    subtitle: "Ваш отдел и контакты HR",
     notLinked: "Профиль не привязан к записи сотрудника в оргструктуре. Обратитесь в HR.",
     departmentTitle: "Ваш отдел",
     contactTitle: "Контакт HR",
