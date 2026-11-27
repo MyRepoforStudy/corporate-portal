@@ -6,7 +6,7 @@ import { HomeTabBar } from "@/components/home/home-tab-bar";
 import { HomeTabPanel } from "@/components/home/home-tab-panel";
 import { AboutPanel } from "@/components/about/about-panel";
 import { HeroBanner } from "@/components/home/hero-banner";
-import { PeopleWidget } from "@/components/home/people-widget";
+import { PeopleSections, hasPeopleSections } from "@/components/home/people-sections";
 import { CalendarWidget } from "@/components/home/calendar-widget";
 import { AnnouncementsPanel } from "@/components/home/announcements-panel";
 import { MyBnkCard } from "@/components/home/my-bnk-card";
@@ -14,6 +14,7 @@ import { AutoRefresh } from "@/components/home/auto-refresh";
 import { Reveal } from "@/components/ui/reveal";
 import { getUpcomingBirthdays } from "@/lib/birthdays";
 import { getNewHireWindow } from "@/lib/new-hires";
+import { getAppointmentWindow } from "@/lib/appointments";
 import { hasBookingAccess } from "@/lib/booking-access";
 import { getLocale, getDictionary } from "@/lib/i18n";
 
@@ -26,6 +27,7 @@ export default async function HomePage() {
   const dict = getDictionary(locale);
 
   const hireWindow = getNewHireWindow();
+  const appointmentWindow = getAppointmentWindow();
 
   const [
     news,
@@ -36,6 +38,7 @@ export default async function HomePage() {
     recentHires,
     announcements,
     currentUser,
+    appointments,
   ] = await Promise.all([
       prisma.news.findMany({
         where: { isPublished: true },
@@ -88,6 +91,12 @@ export default async function HomePage() {
       prisma.user.findUnique({
         where: { id: userId },
         include: { employee: { include: { department: true, position: true } } },
+      }),
+      // "Кадровые назначения" of the last days (lib/appointments.ts), newest first.
+      prisma.appointment.findMany({
+        where: { appointedAt: { gte: appointmentWindow.from, lt: appointmentWindow.to } },
+        include: { employee: { include: { position: true } } },
+        orderBy: [{ appointedAt: "desc" }, { createdAt: "desc" }],
       }),
     ]);
 
@@ -152,16 +161,19 @@ export default async function HomePage() {
                 closeLabel={dict.common.close}
               />
             </Reveal>
-            <Reveal index={4}>
-              <PeopleWidget
-                birthdays={upcomingBirthdays}
-                hires={recentHires}
-                locale={locale}
-                dict={dict.home}
-                employeeModalDict={dict.orgStructure.employeeModal}
-                common={dict.common}
-              />
-            </Reveal>
+            {hasPeopleSections({ hires: recentHires, birthdays: upcomingBirthdays, appointments }) && (
+              <Reveal index={4}>
+                <PeopleSections
+                  hires={recentHires}
+                  birthdays={upcomingBirthdays}
+                  appointments={appointments}
+                  locale={locale}
+                  dict={dict.home}
+                  employeeModalDict={dict.orgStructure.employeeModal}
+                  common={dict.common}
+                />
+              </Reveal>
+            )}
             <Reveal index={5}>
               <CalendarWidget
                 holidays={upcomingHolidays}

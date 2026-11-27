@@ -44,7 +44,6 @@ export const ko: Dictionary = {
     newBadge: "신규",
     upcoming: "다가오는 일정",
     birthdays: {
-      title: "이번 주 생일",
       empty: "이번 주 생일인 직원이 없습니다.",
       congratulate: "축하하기",
       modal: {
@@ -61,7 +60,6 @@ export const ko: Dictionary = {
       },
     },
     newHires: {
-      title: "새 동료를 환영합니다!",
       empty: "아직 신입 사원이 없습니다.",
       badge: "신입",
     },
@@ -73,10 +71,13 @@ export const ko: Dictionary = {
       empty: "예정된 예약이 없습니다.",
       cta: "예약 페이지로 이동 →",
     },
-    congrats: {
-      title: "축하합니다!",
-      birthdays: "생일",
-      newHires: "신규 입사자",
+    sections: {
+      welcome: "팀에 오신 것을 환영합니다",
+      birthdays: "생일을 축하합니다",
+      appointments: "인사 발령",
+    },
+    appointments: {
+      since: "{date}부터",
     },
     announcements: {
       title: "알림",

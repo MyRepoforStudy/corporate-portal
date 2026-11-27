@@ -44,7 +44,6 @@ export const kk: Dictionary = {
     newBadge: "Жаңа",
     upcoming: "Жақын арада",
     birthdays: {
-      title: "Осы аптадағы туған күндер",
       empty: "Осы аптада туған күн жоқ.",
       congratulate: "Құттықтау",
       modal: {
@@ -61,7 +60,6 @@ export const kk: Dictionary = {
       },
     },
     newHires: {
-      title: "Командаға қош келдіңіз!",
       empty: "Әзірге жаңа қызметкерлер жоқ.",
       badge: "Жаңа",
     },
@@ -73,10 +71,13 @@ export const kk: Dictionary = {
       empty: "Алдағы брондарыңыз жоқ.",
       cta: "Брондауға өту →",
     },
-    congrats: {
-      title: "Құттықтаймыз!",
-      birthdays: "Туған күндер",
-      newHires: "Жаңа қызметкерлер",
+    sections: {
+      welcome: "Командаға қош келдіңіз",
+      birthdays: "Туған күніңізбен құттықтаймыз",
+      appointments: "Кадрлық тағайындаулар",
+    },
+    appointments: {
+      since: "{date} бастап",
     },
     announcements: {
       title: "Назар аударыңыз",

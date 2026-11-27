@@ -9,7 +9,7 @@ import { BirthdayCongratulateModal } from "@/components/home/birthday-congratula
 import { EmployeeDetailModal } from "@/components/org-structure/employee-detail-modal";
 import { CarouselPager, useCarousel } from "@/components/home/carousel";
 
-/** One upcoming birthday at a time (it moves on by itself). The "birthdays" tab of PeopleWidget. */
+/** One upcoming birthday at a time (it moves on by itself). "Поздравляем с Днём рождения" on the home page. */
 export function BirthdaysCarousel({
   birthdays,
   locale,

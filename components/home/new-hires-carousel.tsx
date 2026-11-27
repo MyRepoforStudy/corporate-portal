@@ -8,7 +8,7 @@ import { CarouselPager, useCarousel } from "@/components/home/carousel";
 
 export type NewHire = Employee & { position: Position; department: Department };
 
-/** One new colleague at a time (it moves on by itself). The "new employees" tab of PeopleWidget. */
+/** One new colleague at a time (it moves on by itself). "Добро пожаловать в команду" on the home page. */
 export function NewHiresCarousel({
   employees,
   locale,

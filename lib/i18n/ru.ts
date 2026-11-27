@@ -42,7 +42,6 @@ export const ru = {
     newBadge: "Новое",
     upcoming: "Ближайшее",
     birthdays: {
-      title: "Дни рождения на неделе",
       empty: "На этой неделе дней рождения нет.",
       congratulate: "Поздравить",
       modal: {
@@ -59,7 +58,6 @@ export const ru = {
       },
     },
     newHires: {
-      title: "Приветствуем в команде!",
       empty: "Пока нет новых сотрудников.",
       badge: "Новенький",
     },
@@ -71,10 +69,13 @@ export const ru = {
       empty: "У вас нет предстоящих броней.",
       cta: "Перейти к бронированию →",
     },
-    congrats: {
-      title: "Поздравляем!",
-      birthdays: "Дни рождения",
-      newHires: "Новые сотрудники",
+    sections: {
+      welcome: "Добро пожаловать в команду",
+      birthdays: "Поздравляем с Днём рождения",
+      appointments: "Кадровые назначения",
+    },
+    appointments: {
+      since: "с {date}",
     },
     announcements: {
       title: "Внимание",

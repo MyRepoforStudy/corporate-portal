@@ -13,6 +13,7 @@ const ADMIN_LINKS = [
   { href: "/admin/departments", label: "Отделы", adminOnly: false },
   { href: "/admin/positions", label: "Должности", adminOnly: false },
   { href: "/admin/employees", label: "Сотрудники", adminOnly: false },
+  { href: "/admin/appointments", label: "Кадровые назначения", adminOnly: false },
   { href: "/admin/rooms", label: "Переговорные", adminOnly: false },
   { href: "/admin/import", label: "Импорт", adminOnly: false },
   { href: "/admin/resource-links", label: "Ресурсы", adminOnly: true },

@@ -174,6 +174,7 @@ model Employee {
   workplace Workplace?
 
   headOfDepartments Department[] @relation("DepartmentHead")
+  appointments      Appointment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -495,6 +496,24 @@ model SiteSetting {
 // shown inside the org chart). Applications are NOT stored anywhere: the
 // resume goes straight to the HR mailbox (see app/api/vacancies/[id]/apply),
 // so nobody can look up who applied for what.
+// "Кадровые назначения" on the home page (Admin -> Кадровые назначения, HR and admin). The position and the
+// department are what was announced at the time: later changes in the directory do not rewrite the history.
+model Appointment {
+  id             String   @id @default(cuid())
+  employeeId     String
+  employee       Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  positionTitle  String
+  departmentName String?
+  // The day the appointment takes effect (00:00 UTC, like the other dates of the portal).
+  appointedAt    DateTime
+  note           String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([appointedAt])
+}
+
 model JobPosting {
   id           String      @id @default(cuid())
   title        String
