@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
-import { ChevronDown, Lightbulb, LogOut, User } from "lucide-react";
+import { ChevronDown, Lightbulb, LogOut, ShieldCheck, User } from "lucide-react";
 import { useOpenSuggestion } from "@/components/layout/suggestion-button";
 
 export function ProfileMenu({
@@ -11,6 +11,7 @@ export function ProfileMenu({
   departmentName,
   photoUrl,
   profileLabel,
+  adminLabel,
   suggestLabel,
   signOutLabel,
 }: {
@@ -18,7 +19,9 @@ export function ProfileMenu({
   departmentName: string | null;
   photoUrl: string | null;
   profileLabel: string;
-  /** "Предложить улучшение": only in the menu on narrow screens - wider ones have it in the left menu. */
+  /** "Админ-панель" for ADMIN and HR, null for everybody else. Only in the menu on phones - wider screens have it in the header. */
+  adminLabel: string | null;
+  /** "Предложить улучшение": only in the menu on phones - wider screens have the lightbulb in the header. */
   suggestLabel: string;
   signOutLabel: string;
 }) {
@@ -52,9 +55,15 @@ export function ProfileMenu({
             {(name || "?").charAt(0)}
           </div>
         )}
-        <span className="hidden leading-tight text-left sm:block">
-          <span className="block text-sm text-gray-700">{name}</span>
-          {departmentName && <span className="block text-xs text-gray-500">{departmentName}</span>}
+        {/* From lg up, one line each (a long department name ends in "…"): narrower headers have no room for it
+            next to the search and the buttons. */}
+        <span className="hidden max-w-[12rem] text-left leading-tight lg:block">
+          <span className="block truncate text-sm text-gray-700">{name}</span>
+          {departmentName && (
+            <span className="block truncate text-xs text-gray-500" title={departmentName}>
+              {departmentName}
+            </span>
+          )}
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-gray-400 transition ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
@@ -69,6 +78,16 @@ export function ProfileMenu({
             <User className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
             {profileLabel}
           </Link>
+          {adminLabel && (
+            <Link
+              href="/admin"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 sm:hidden"
+            >
+              <ShieldCheck className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+              {adminLabel}
+            </Link>
+          )}
           {openSuggestion && (
             <button
               type="button"

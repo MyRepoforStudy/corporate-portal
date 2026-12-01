@@ -10,14 +10,12 @@ import {
   Briefcase,
   CalendarClock,
   Compass,
-  ShieldCheck,
   ExternalLink,
   type LucideIcon,
 } from "lucide-react";
 import type { ResourceLink } from "@prisma/client";
 import type { Dictionary } from "@/lib/i18n";
 import { RESOURCE_LINK_ICONS } from "@/lib/resource-link-icons";
-import { SuggestionNavButton } from "@/components/layout/suggestion-button";
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -76,20 +74,20 @@ function NavRow({
 interface Highlight {
   top: number;
   height: number;
-  /** false while the active page is not in this list (the admin link has its own block below). */
+  /** false while the active page is not in this list (e.g. the admin pages, opened from the header). */
   visible: boolean;
   /** Slide to the new row; false for the first placement and for resizes. */
   animate: boolean;
 }
 
+// The left menu: a card as tall as its links, next to the page (the admin panel and "Предложить улучшение" are
+// in the header). It stays in view while the page scrolls and scrolls itself if the links do not fit the window.
 export function IconSidebar({
   dict,
-  canAccessAdmin,
   canBook,
   resourceLinks,
 }: {
   dict: Dictionary;
-  canAccessAdmin: boolean;
   /** Without booking access (see lib/booking-access.ts) there is no "Бронирование" tab. */
   canBook: boolean;
   resourceLinks: ResourceLink[];
@@ -141,8 +139,8 @@ export function IconSidebar({
   const slider = !!highlight?.visible;
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-gray-200 bg-white py-4 sm:flex">
-      <div ref={listRef} className="relative flex flex-1 flex-col gap-1 overflow-y-auto px-3">
+    <aside className="sticky top-6 my-6 ml-6 hidden max-h-[calc(100vh-3rem)] w-60 shrink-0 flex-col self-start rounded-lg border border-gray-200 bg-white py-3 sm:flex lg:ml-10">
+      <div ref={listRef} className="relative flex min-h-0 flex-col gap-1 overflow-y-auto px-3">
         {highlight && (
           <span
             aria-hidden="true"
@@ -178,13 +176,6 @@ export function IconSidebar({
               />
             ))}
           </>
-        )}
-      </div>
-
-      <div className="flex shrink-0 flex-col gap-1 border-t border-gray-200 px-3 pt-3">
-        <SuggestionNavButton label={dict.suggestion.button} />
-        {canAccessAdmin && (
-          <NavRow href="/admin" label={dict.nav.admin} icon={ShieldCheck} active={isActive(pathname, "/admin")} />
         )}
       </div>
     </aside>

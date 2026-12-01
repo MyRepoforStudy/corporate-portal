@@ -74,7 +74,7 @@ export function GlobalSearch({ dict }: { dict: Dictionary["search"] }) {
   const hasResults = results.employees.length > 0 || results.departments.length > 0 || results.rooms.length > 0;
 
   return (
-    <div ref={containerRef} className="relative hidden w-64 sm:block">
+    <div ref={containerRef} className="relative hidden w-full max-w-[16rem] sm:block">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
       <input
         type="text"

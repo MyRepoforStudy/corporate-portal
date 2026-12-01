@@ -8,9 +8,9 @@ import { useModalClose } from "@/lib/hooks/use-modal-close";
 import { useToast } from "@/components/ui/toast-provider";
 import { SUGGESTION_MAX, SUGGESTION_MIN } from "@/lib/suggestions";
 
-// "Предложить улучшение": a button at the bottom of the left menu (and an item of the profile menu on narrow
-// screens, where there is no left menu) opens one shared window. What is sent goes to the admins
-// (Admin -> Предложения) together with the author's name and the page it was sent from.
+// "Предложить улучшение": a lightbulb in the header (and an item of the profile menu on phones, where the header
+// has no room for it) opens one shared window. What is sent goes to the admins (Admin -> Предложения) together
+// with the author's name and the page it was sent from.
 
 type SuggestionDict = Dictionary["suggestion"];
 type Kind = "IDEA" | "BUG";
@@ -37,18 +37,20 @@ export function SuggestionProvider({ dict, children }: { dict: SuggestionDict; c
   );
 }
 
-/** The row at the bottom of the left menu; looks like the menu's links. */
-export function SuggestionNavButton({ label }: { label: string }) {
+/** The lightbulb in the header, from sm up (phones have the item in the profile menu); looks like the bell next to it. */
+export function SuggestionHeaderButton({ label }: { label: string }) {
   const open = useOpenSuggestion();
   if (!open) return null;
   return (
     <button
       type="button"
       onClick={open}
-      className="relative z-10 flex w-full items-center gap-3 rounded-none px-3 py-2.5 text-left text-sm text-gray-600 transition-colors duration-200 hover:bg-gray-50 hover:text-gray-900"
+      title={label}
+      aria-label={label}
+      aria-haspopup="dialog"
+      className="hidden rounded-md p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-700 sm:block"
     >
-      <Lightbulb className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <Lightbulb className="h-5 w-5" aria-hidden="true" />
     </button>
   );
 }

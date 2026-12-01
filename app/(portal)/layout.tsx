@@ -52,12 +52,7 @@ export default async function PortalLayout({
             departmentName={user?.employee?.department.name ?? null}
           />
           <div className="mx-auto flex max-w-[1600px]">
-            <IconSidebar
-              dict={dict}
-              canAccessAdmin={session.user.role === "ADMIN" || session.user.role === "HR"}
-              canBook={canBook}
-              resourceLinks={resourceLinks}
-            />
+            <IconSidebar dict={dict} canBook={canBook} resourceLinks={resourceLinks} />
             <main className="min-w-0 flex-1 px-6 py-6 lg:px-10">{children}</main>
           </div>
         </div>
