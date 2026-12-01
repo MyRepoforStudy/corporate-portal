@@ -326,6 +326,7 @@ export const ko: Dictionary = {
     applyUnavailable: "지원 접수가 아직 설정되지 않았습니다. HR에 문의하세요.",
     showMore: "더 보기",
     showLess: "접기",
+    infoTitle: "BNK에서 일하기",
     modal: {
       title: "채용 지원",
       yourData: "이력서와 함께 HR에 전달되는 정보:",

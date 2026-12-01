@@ -326,6 +326,7 @@ export const kk: Dictionary = {
     applyUnavailable: "Өтініштерді қабылдау әлі бапталмаған — HR-ге хабарласыңыз.",
     showMore: "Толығырақ",
     showLess: "Жасыру",
+    infoTitle: "BNK-дағы жұмыс",
     modal: {
       title: "Вакансияға өтініш",
       yourData: "Түйіндемемен бірге HR алатын деректер:",

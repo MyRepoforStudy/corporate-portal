@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getLocale, getDictionary } from "@/lib/i18n";
 import { getVacancySettings } from "@/lib/vacancy-settings-db";
+import { getVacancyInfo } from "@/lib/vacancy-info-db";
+import { visibleVacancyInfo } from "@/lib/vacancy-info-types";
 import { isEmailConfigured } from "@/lib/email";
 import { startOfUtcDay } from "@/lib/job-postings";
 import { applicantFromUser } from "@/lib/vacancy-email";
@@ -20,7 +22,7 @@ export default async function VacanciesPage() {
   const locale = getLocale();
   const dict = getDictionary(locale);
 
-  const [postings, settings, user] = await Promise.all([
+  const [postings, settings, user, { info }] = await Promise.all([
     prisma.jobPosting.findMany({
       where: { isOpen: true, OR: [{ closesAt: null }, { closesAt: { gte: startOfUtcDay() } }] },
       include: { department: { select: { name: true, icon: true } } },
@@ -31,6 +33,7 @@ export default async function VacanciesPage() {
       where: { id: session.user.id },
       include: { employee: { include: { position: true, department: true } } },
     }),
+    getVacancyInfo(),
   ]);
   if (!user) redirect("/login");
 
@@ -51,6 +54,7 @@ export default async function VacanciesPage() {
       locale={locale}
       dict={dict.vacancies}
       common={dict.common}
+      info={visibleVacancyInfo(info)}
     />
   );
 }

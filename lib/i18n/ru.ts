@@ -324,6 +324,7 @@ export const ru = {
     applyUnavailable: "Приём откликов пока не настроен — обратитесь в HR.",
     showMore: "Показать полностью",
     showLess: "Свернуть",
+    infoTitle: "Работа в БНК",
     modal: {
       title: "Отклик на вакансию",
       yourData: "Вместе с резюме HR получит:",

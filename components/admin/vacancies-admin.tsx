@@ -9,6 +9,8 @@ import { RichText } from "@/components/about/rich-text";
 import { DepartmentIcon } from "@/components/org-structure/department-icon";
 import { isPostingOpen } from "@/lib/job-postings";
 import type { VacancySettings } from "@/lib/vacancy-settings";
+import type { VacancyInfo } from "@/lib/vacancy-info-types";
+import { VacancyInfoAdmin } from "@/components/admin/vacancy-info-admin";
 
 type Posting = JobPosting & { department: { id: string; name: string; icon: string | null } | null };
 type DepartmentOption = { id: string; name: string };
@@ -220,10 +222,13 @@ export function VacanciesAdmin({
   initialSettings,
   mailServer,
   mailSender,
+  info,
 }: {
   initialSettings: VacancySettings;
   mailServer: string | null;
   mailSender: string | null;
+  /** «Работа в БНК» on the vacancies page: what is saved (or the default text) and its heading. */
+  info: { initial: VacancyInfo; saved: boolean; previewTitle: string };
 }) {
   const { items, isLoading, create, update, remove } = useCrudList<Posting>("/api/admin/vacancies");
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
@@ -347,6 +352,8 @@ export function VacanciesAdmin({
       </div>
 
       <MailSettings initial={initialSettings} mailServer={mailServer} mailSender={mailSender} />
+
+      <VacancyInfoAdmin initial={info.initial} saved={info.saved} previewTitle={info.previewTitle} />
 
       <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-gray-200 bg-white p-4">
         <h2 className="text-sm font-semibold text-gray-900">{editingId ? "Изменить вакансию" : "Новая вакансия"}</h2>
