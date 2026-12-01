@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
+import { useDismiss } from "@/lib/hooks/use-dismiss";
 
 interface NotificationItem {
   id: string;
@@ -28,6 +29,7 @@ export function NotificationsBell({
   const [ringKey, setRingKey] = useState(0);
   const previousUnread = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const load = useCallback(() => {
     fetch("/api/notifications")
@@ -50,15 +52,8 @@ export function NotificationsBell({
     return () => window.clearInterval(timer);
   }, [load]);
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  // A click outside or Escape closes the list.
+  useDismiss(isOpen, () => setIsOpen(false), containerRef, triggerRef);
 
   async function handleOpen() {
     setIsOpen((prev) => !prev);
@@ -74,9 +69,11 @@ export function NotificationsBell({
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={handleOpen}
         aria-label={dict.title}
+        aria-expanded={isOpen}
         className="relative rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
       >
         <Bell key={ringKey} className={`h-5 w-5 ${ringKey > 0 ? "bell-ring" : ""}`} aria-hidden="true" />

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
-import Link from "next/link";
 import { authOptions } from "@/lib/auth";
+import { AdminNav } from "@/components/admin/admin-nav";
 
 const ADMIN_LINKS = [
   { href: "/admin", label: "Обзор", adminOnly: false },
@@ -38,17 +38,7 @@ export default async function AdminLayout({
 
   return (
     <div className="flex flex-col gap-6 md:flex-row">
-      <nav className="flex shrink-0 flex-row gap-1 overflow-x-auto md:w-48 md:flex-col">
-        {links.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            className="whitespace-nowrap rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100"
-          >
-            {link.label}
-          </Link>
-        ))}
-      </nav>
+      <AdminNav links={links} />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );

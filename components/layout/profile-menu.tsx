@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ChevronDown, Lightbulb, LogOut, ShieldCheck, User } from "lucide-react";
 import { useOpenSuggestion } from "@/components/layout/suggestion-button";
+import { useDismiss } from "@/lib/hooks/use-dismiss";
 
 export function ProfileMenu({
   name,
@@ -26,22 +27,17 @@ export function ProfileMenu({
   signOutLabel: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const openSuggestion = useOpenSuggestion();
   const [isOpen, setIsOpen] = useState(false);
 
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  // A click outside or Escape closes the menu.
+  useDismiss(isOpen, () => setIsOpen(false), containerRef, triggerRef);
 
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setIsOpen((v) => !v)}
         aria-expanded={isOpen}
@@ -56,7 +52,7 @@ export function ProfileMenu({
           </div>
         )}
         {/* From lg up, one line each (a long department name ends in "…"): narrower headers have no room for it
-            next to the search and the buttons. */}
+            next to the search and the buttons. The open menu shows both in full. */}
         <span className="hidden max-w-[12rem] text-left leading-tight lg:block">
           <span className="block truncate text-sm text-gray-700">{name}</span>
           {departmentName && (
@@ -69,7 +65,13 @@ export function ProfileMenu({
       </button>
 
       {isOpen && (
-        <div className="popover-enter absolute right-0 top-full z-30 mt-1 w-56 origin-top-right overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
+        <div className="popover-enter absolute right-0 top-full z-30 mt-1 w-64 origin-top-right overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
+          {(name || departmentName) && (
+            <div className="border-b border-gray-100 px-3 py-2.5">
+              {name && <p className="break-words text-sm font-medium text-gray-900">{name}</p>}
+              {departmentName && <p className="mt-0.5 break-words text-xs text-gray-500">{departmentName}</p>}
+            </div>
+          )}
           <Link
             href="/profile"
             onClick={() => setIsOpen(false)}
