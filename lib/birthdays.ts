@@ -32,9 +32,9 @@ interface EmployeeForBirthday {
 }
 
 /** A birthday shows up this many days before it happens... */
-export const BIRTHDAY_DAYS_AHEAD = 7;
-/** ...and stays this many days after, so colleagues can still congratulate. Then it drops off the list. */
-export const BIRTHDAY_DAYS_BEHIND = 2;
+export const BIRTHDAY_DAYS_AHEAD = 3;
+/** ...and stays one more day after it, so colleagues can still congratulate. Then it drops off the list. */
+export const BIRTHDAY_DAYS_BEHIND = 1;
 
 const DAY_MS = 86_400_000;
 
