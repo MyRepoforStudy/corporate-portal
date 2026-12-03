@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Download, Search, SearchX, Users } from "lucide-react";
+import { Download, FileSpreadsheet, Search, SearchX, Users } from "lucide-react";
 import type { AbsenceType, Department, Employee, Position } from "@prisma/client";
 import { useCrudList } from "@/lib/hooks/use-crud-list";
 import { toDateInputValue } from "@/lib/booking-time";
@@ -299,13 +299,24 @@ export function EmployeesAdmin() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold text-gray-900">Сотрудники</h1>
-        <a
-          href="/api/admin/employees/export"
-          className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
-        >
-          <Download className="h-4 w-4" aria-hidden="true" />
-          Экспорт в CSV
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/api/admin/employees/export/excel"
+            title="Все данные сотрудников по порядку оргструктуры: должность, подразделение, контакты, локация, даты, отсутствие, логин"
+            className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-green-700 dark:text-green-400" aria-hidden="true" />
+            Экспорт в Excel
+          </a>
+          <a
+            href="/api/admin/employees/export"
+            title="Файл в формате «Импорта»: его можно поправить и загрузить обратно"
+            className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            CSV для импорта
+          </a>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-white p-4 sm:grid-cols-2">

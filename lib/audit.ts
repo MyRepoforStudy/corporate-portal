@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 
-export type AuditAction = "CREATE" | "UPDATE" | "DELETE";
+// EXPORT: personal data left the portal as a file (Admin -> Сотрудники -> «Экспорт в Excel»).
+export type AuditAction = "CREATE" | "UPDATE" | "DELETE" | "EXPORT";
 
 export async function logAudit(params: {
   actorId: string;

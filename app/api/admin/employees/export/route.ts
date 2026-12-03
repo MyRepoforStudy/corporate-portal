@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireHrOrAdmin, handleApiError } from "@/lib/rbac";
+import { logAudit } from "@/lib/audit";
 import { toCsv } from "@/lib/csv";
 import { getDepartmentPath } from "@/lib/org-tree";
 
 export async function GET() {
   try {
-    await requireHrOrAdmin();
+    const session = await requireHrOrAdmin();
 
     const [employees, departments] = await Promise.all([
       prisma.employee.findMany({
@@ -32,10 +33,18 @@ export async function GET() {
       ]),
     ]);
 
+    await logAudit({
+      actorId: session.user.id,
+      action: "EXPORT",
+      entityType: "Employee",
+      summary: `Выгрузка сотрудников в CSV для импорта: ${employees.length} чел.`,
+    });
+
     return new NextResponse(csv, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="employees.csv"`,
+        "Cache-Control": "no-store",
       },
     });
   } catch (error) {

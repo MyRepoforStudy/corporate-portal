@@ -21,12 +21,14 @@ const ACTION_LABELS: Record<string, string> = {
   CREATE: "Создание",
   UPDATE: "Изменение",
   DELETE: "Удаление",
+  EXPORT: "Выгрузка",
 };
 
 const ACTION_BADGE_CLASSES: Record<string, string> = {
   CREATE: "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300",
   UPDATE: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
   DELETE: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
+  EXPORT: "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
 };
 
 export default async function AuditLogPage({

@@ -6,6 +6,7 @@ const ACTION_OPTIONS = [
   { value: "CREATE", label: "Создание" },
   { value: "UPDATE", label: "Изменение" },
   { value: "DELETE", label: "Удаление" },
+  { value: "EXPORT", label: "Выгрузка" },
 ];
 
 export function AuditLogFilters({
