@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { readFile, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { requireSession, handleApiError } from "@/lib/rbac";
 
 const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads");
@@ -53,7 +55,10 @@ export async function GET(
   const filePath = path.join(UPLOAD_DIR, filename);
 
   try {
-    const [data, fileStat] = await Promise.all([readFile(filePath), stat(filePath)]);
+    const fileStat = await stat(filePath);
+    if (!fileStat.isFile()) throw new Error("Not a file");
+    // Streamed instead of read into memory whole: a file of "Обучение" can be 50 MB and many people may open it at once.
+    const data = Readable.toWeb(createReadStream(filePath)) as unknown as ReadableStream<Uint8Array>;
     return new NextResponse(data, {
       headers: {
         "Content-Type": contentType,

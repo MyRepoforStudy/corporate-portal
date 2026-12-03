@@ -72,6 +72,15 @@ export function formatCapacity(n: number, locale: Locale): string {
   }
 }
 
+/** The size of a file: "820 КБ", "2,4 МБ", "15 МБ" (the same units in Kazakh); "820KB", "2.4MB" in Korean. */
+export function formatFileSize(bytes: number, locale: Locale): string {
+  const megabytes = bytes / (1024 * 1024);
+  const [value, unit, unitKo] =
+    megabytes >= 1 ? [megabytes, "МБ", "MB"] : [Math.max(bytes / 1024, 1), "КБ", "KB"];
+  const text = value >= 10 ? String(Math.round(value)) : String(Math.round(value * 10) / 10);
+  return locale === "ko" ? `${text}${unitKo}` : `${text.replace(".", ",")} ${unit}`;
+}
+
 // Hand-rolled instead of Intl.DateTimeFormat(locale, { month: "long" }) -
 // kk-KZ has sparse CLDR coverage in some JS engines and silently falls back
 // to a garbled format instead of throwing, so there's no reliable way to

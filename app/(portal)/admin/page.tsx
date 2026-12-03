@@ -5,18 +5,20 @@ import { CountUp } from "@/components/ui/count-up";
 export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
-  const [users, employees, departments, vacancies, jobPostings, rooms, upcomingBookings, news] = await Promise.all([
-    prisma.user.count(),
-    prisma.employee.count(),
-    prisma.department.count(),
-    prisma.vacancy.count(),
-    prisma.jobPosting.count({
-      where: { isOpen: true, OR: [{ closesAt: null }, { closesAt: { gte: startOfUtcDay() } }] },
-    }),
-    prisma.room.count(),
-    prisma.booking.count({ where: { status: "CONFIRMED", startTime: { gte: new Date() } } }),
-    prisma.news.count(),
-  ]);
+  const [users, employees, departments, vacancies, jobPostings, rooms, upcomingBookings, news, trainingMaterials] =
+    await Promise.all([
+      prisma.user.count(),
+      prisma.employee.count(),
+      prisma.department.count(),
+      prisma.vacancy.count(),
+      prisma.jobPosting.count({
+        where: { isOpen: true, OR: [{ closesAt: null }, { closesAt: { gte: startOfUtcDay() } }] },
+      }),
+      prisma.room.count(),
+      prisma.booking.count({ where: { status: "CONFIRMED", startTime: { gte: new Date() } } }),
+      prisma.news.count(),
+      prisma.trainingMaterial.count({ where: { isPublished: true } }),
+    ]);
 
   const cards = [
     { label: "Пользователи портала", value: users },
@@ -27,6 +29,7 @@ export default async function AdminOverviewPage() {
     { label: "Переговорные комнаты", value: rooms },
     { label: "Предстоящие брони", value: upcomingBookings },
     { label: "Новости", value: news },
+    { label: "Материалы обучения", value: trainingMaterials },
   ];
 
   return (

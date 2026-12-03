@@ -81,6 +81,7 @@ export const config = {
   matcher: [
     "/",
     "/compass/:path*",
+    "/training/:path*",
     "/org-structure/:path*",
     "/vacancies/:path*",
     "/bookings/:path*",

@@ -13,6 +13,7 @@ export const kk: Dictionary = {
   nav: {
     home: "Басты бет",
     compass: "Жаңашы компасы",
+    training: "Оқыту",
     orgStructure: "Құрылым",
     vacancies: "Вакансиялар",
     bookings: "Брондау",
@@ -282,6 +283,20 @@ export const kk: Dictionary = {
     title: "Құжаттар",
     subtitle: "Банктің регламенттері, саясаттары және формалары",
     empty: "Құжаттар әлі қосылмаған.",
+  },
+  training: {
+    title: "Оқыту",
+    subtitle: "Қызметкерлерді оқытуға арналған материалдар: құжаттар, нұсқаулықтар және пайдалы сілтемелер",
+    empty: "Оқу материалдары әлі қосылмаған.",
+    searchPlaceholder: "Материалдардан іздеу",
+    allSections: "Барлық бөлімдер",
+    noResults: "Ештеңе табылмады. Басқаша іздеп көріңіз.",
+    open: "Ашу",
+    download: "Жүктеп алу",
+    openLink: "Сілтемеге өту",
+    showMore: "Толығырақ",
+    showLess: "Жасыру",
+    newBadge: "Жаңа",
   },
   hr: {
     title: "HR",

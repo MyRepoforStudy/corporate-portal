@@ -13,6 +13,7 @@ export const ko: Dictionary = {
   nav: {
     home: "홈",
     compass: "신입사원 나침반",
+    training: "교육",
     orgStructure: "조직도",
     vacancies: "사내 채용",
     bookings: "예약",
@@ -282,6 +283,20 @@ export const ko: Dictionary = {
     title: "문서함",
     subtitle: "은행의 규정, 정책 및 서식",
     empty: "아직 등록된 문서가 없습니다.",
+  },
+  training: {
+    title: "교육",
+    subtitle: "직원 교육 자료: 문서, 안내서 및 유용한 링크",
+    empty: "아직 등록된 교육 자료가 없습니다.",
+    searchPlaceholder: "자료 검색",
+    allSections: "전체",
+    noResults: "검색 결과가 없습니다. 다른 검색어를 입력해 보세요.",
+    open: "열기",
+    download: "다운로드",
+    openLink: "링크 열기",
+    showMore: "더 보기",
+    showLess: "접기",
+    newBadge: "신규",
   },
   hr: {
     title: "HR",
