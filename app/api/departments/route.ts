@@ -12,6 +12,7 @@ export async function GET() {
       include: {
         _count: { select: { employees: true } },
         headEmployee: { select: { id: true, fullName: true, photoUrl: true, position: { select: { title: true } } } },
+        curatorEmployee: { select: { id: true, fullName: true, photoUrl: true, position: { select: { title: true } } } },
       },
     });
     return NextResponse.json(departments);

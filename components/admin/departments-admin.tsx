@@ -4,12 +4,14 @@ import { useMemo, useState, type FormEvent } from "react";
 import type { Department } from "@prisma/client";
 import { useCrudList } from "@/lib/hooks/use-crud-list";
 import { DepartmentHeadPicker, type EmployeeOption } from "@/components/admin/department-head-picker";
+import { DepartmentCurators } from "@/components/admin/department-curators";
 import { DepartmentIcon } from "@/components/org-structure/department-icon";
 import { DEPARTMENT_ICONS, autoDepartmentIconKey, departmentIconOption } from "@/lib/department-icons";
 
 type DepartmentWithCount = Department & {
   _count: { employees: number };
   headEmployee: EmployeeOption | null;
+  curatorEmployee: EmployeeOption | null;
 };
 
 function buildLabels(departments: DepartmentWithCount[]): Map<string, string> {
@@ -36,7 +38,7 @@ function buildLabels(departments: DepartmentWithCount[]): Map<string, string> {
 const emptyForm = { name: "", parentId: "", order: "0", isPublished: true, icon: "" };
 
 export function DepartmentsAdmin() {
-  const { items, isLoading, create, update, remove } =
+  const { items, isLoading, reload, create, update, remove } =
     useCrudList<DepartmentWithCount>("/api/departments");
   const [form, setForm] = useState(emptyForm);
   const [headEmployee, setHeadEmployee] = useState<EmployeeOption | null>(null);
@@ -48,6 +50,17 @@ export function DepartmentsAdmin() {
     () => [...items].sort((a, b) => (labels.get(a.id) ?? "").localeCompare(labels.get(b.id) ?? "")),
     [items, labels]
   );
+
+  // The blocks right under the single top department («Правление»): their curators make the rows of the first
+  // page of the org chart. With several top-level departments that page has no rows, so there is nothing to set.
+  const blocks = useMemo(() => {
+    const ids = new Set(items.map((d) => d.id));
+    const roots = items.filter((d) => !d.parentId || !ids.has(d.parentId));
+    if (roots.length !== 1) return [];
+    return items
+      .filter((d) => d.parentId === roots[0].id)
+      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+  }, [items]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -189,6 +202,8 @@ export function DepartmentsAdmin() {
       </form>
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+
+      {blocks.length > 0 && <DepartmentCurators blocks={blocks} onSaved={reload} />}
 
       {isLoading ? (
         <p className="text-sm text-gray-500">Загрузка...</p>

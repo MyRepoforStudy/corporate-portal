@@ -17,6 +17,12 @@ export const departmentSchema = z.object({
     .transform((value) => (value === undefined ? undefined : value || null)),
 });
 
+// Admin -> Отделы, «Первая страница «Оргструктуры»»: who oversees a block (null = nobody, the block goes to the
+// row of the head of the top department). The route checks that the employee exists.
+export const departmentCuratorSchema = z.object({
+  curatorEmployeeId: z.string().trim().min(1, "Выберите сотрудника").max(64).nullable(),
+});
+
 export const positionSchema = z.object({
   title: z.string().trim().min(2, "Минимум 2 символа").max(150),
   rank: z.coerce.number().int("Должно быть целым числом").min(0).max(1000).default(0),

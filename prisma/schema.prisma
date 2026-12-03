@@ -84,6 +84,13 @@ model Department {
   headEmployeeId String?
   headEmployee   Employee? @relation("DepartmentHead", fields: [headEmployeeId], references: [id])
 
+  // Who oversees this block on the first page of the org chart (a deputy chairman, the chief accountant, the
+  // head of IT...): that page is a row per leader with the blocks they oversee (lib/org-tree.ts buildLeaderRows,
+  // docs/org-structure.md). Only the departments right under the top one («Правление») use it; a block without
+  // one sits in the row of the head of the top department. Set in Admin -> Отделы.
+  curatorEmployeeId String?
+  curatorEmployee   Employee? @relation("DepartmentCurator", fields: [curatorEmployeeId], references: [id], onDelete: SetNull)
+
   // Manual sibling ordering for the org chart (lower first).
   order Int @default(0)
   // Hidden departments are skipped when rendering the public org chart's
@@ -103,6 +110,7 @@ model Department {
 
   @@index([parentId])
   @@index([headEmployeeId])
+  @@index([curatorEmployeeId])
 }
 
 model Position {
@@ -175,6 +183,9 @@ model Employee {
 
   headOfDepartments Department[] @relation("DepartmentHead")
   appointments      Appointment[]
+
+  // Blocks this employee oversees on the first page of the org chart (Department.curatorEmployee).
+  curatedDepartments Department[] @relation("DepartmentCurator")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

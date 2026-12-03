@@ -4,11 +4,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, Users } from "lucide-react";
 import {
+  buildLeaderRows,
   countEmployees,
   countVacancies,
   findNodePath,
   resolveHead,
   type DepartmentNode,
+  type LeaderLayout,
+  type VacancyWithPosition,
 } from "@/lib/org-tree";
 import { EmployeeCard } from "@/components/org-structure/employee-card";
 import { VacancyCard } from "@/components/org-structure/vacancy-card";
@@ -129,6 +132,120 @@ function TeamPill({
       <span className="truncate">{node.name}</span>
       {employeeTotal > 0 && <span className="shrink-0 text-gray-500">{employeeTotal}</span>}
     </button>
+  );
+}
+
+/** A block in a leader's row: a header card (icon, name, people) and its departments as pills below. */
+function BlockColumn({ node, onOpen, delay }: { node: DepartmentNode; onOpen: (id: string) => void; delay: number }) {
+  const head = resolveHead(node);
+  const teams = publishedChildren(node);
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <button
+        type="button"
+        onClick={() => onOpen(node.id)}
+        className="chart-node-enter flex w-full items-center gap-3 rounded-lg border border-gray-200 border-l-[3px] border-l-brand-600 bg-white px-3 py-2.5 text-left transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
+        style={{ animationDelay: `${delay}ms` }}
+      >
+        <DepartmentIcon department={node} size={36} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium leading-snug text-gray-900">{node.name}</span>
+          {head && <span className="block truncate text-xs text-gray-500">{head.fullName}</span>}
+        </span>
+        <CountBadge node={node} delay={delay + 150} />
+      </button>
+      {teams.length > 0 && (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-1.5">
+          {teams.map((team, j) => (
+            <TeamPill
+              key={team.id}
+              node={team}
+              onClick={() => onOpen(team.id)}
+              delay={delay + 120 + Math.min(j, 12) * 30}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The first page once blocks have curators (buildLeaderRows in lib/org-tree.ts): a row per leader - the
+ * chairman, the deputies, the chief accountant... - with the blocks they oversee on the right. Rows enter one
+ * after another from the top.
+ */
+function LeaderRows({
+  layout,
+  vacancies,
+  locale,
+  dict,
+  highlightedEmployeeId,
+  onOpen,
+}: {
+  layout: LeaderLayout;
+  vacancies: VacancyWithPosition[];
+  locale: Locale;
+  dict: Dictionary["orgStructure"];
+  highlightedEmployeeId: string | null;
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <div className="divide-y divide-gray-200">
+      {layout.rows.map((row, i) => (
+        <section
+          key={row.leader.id}
+          aria-label={row.leader.fullName}
+          className="flex flex-col gap-4 py-6 first:pt-0 last:pb-0 lg:flex-row lg:items-start lg:gap-6"
+        >
+          <div className="chart-node-enter w-full shrink-0 lg:w-80" style={{ animationDelay: `${i * 90}ms` }}>
+            <EmployeeCard
+              employee={row.leader}
+              locale={locale}
+              dict={dict.employeeModal}
+              highlighted={row.leader.id === highlightedEmployeeId}
+            />
+          </div>
+          {row.blocks.length > 0 && (
+            <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] gap-x-5 gap-y-4">
+              {row.blocks.map((block, j) => (
+                <BlockColumn key={block.id} node={block} onOpen={onOpen} delay={i * 90 + 60 + j * 50} />
+              ))}
+            </div>
+          )}
+        </section>
+      ))}
+
+      {layout.others.length > 0 && (
+        <section className="grid grid-cols-1 gap-2 py-6 last:pb-0 sm:grid-cols-2 lg:grid-cols-3">
+          {layout.others.map((employee, i) => (
+            <div
+              key={employee.id}
+              className="chart-node-enter"
+              style={{ animationDelay: `${(layout.rows.length + i) * 90}ms` }}
+            >
+              <EmployeeCard
+                employee={employee}
+                locale={locale}
+                dict={dict.employeeModal}
+                highlighted={employee.id === highlightedEmployeeId}
+              />
+            </div>
+          ))}
+        </section>
+      )}
+
+      {vacancies.length > 0 && (
+        <section className="py-6 last:pb-0">
+          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">{dict.vacanciesTitle}</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {vacancies.map((vacancy) => (
+              <VacancyCard key={vacancy.id} vacancy={vacancy} label={dict.vacancyLabel} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -277,6 +394,7 @@ export function OrgChart({
     order: 0,
     isPublished: true,
     headEmployeeId: null,
+    curatorEmployeeId: null,
     icon: null,
     employees: [],
     vacancies: [],
@@ -297,6 +415,9 @@ export function OrgChart({
   // The first screen starts right with the chairman: no path line and no "Правление" bar above him (both only
   // repeated the name of the top department); inside a department both are back.
   const atTop = path.length === 1 && !isSyntheticRoot;
+  // Once an admin has given blocks their curators, the first page is a row per leader (as on the bank's own
+  // diagram); until then it keeps the tree look below. Pages of departments are the same either way.
+  const leaderLayout = atTop ? buildLeaderRows(currentNode) : null;
 
   return (
     <div className="space-y-6">
@@ -324,67 +445,79 @@ export function OrgChart({
       )}
 
       <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white p-8">
-        <div key={currentNode.id} className="flex min-w-fit flex-col items-center">
-          {!atTop && (
-            <div className="w-full max-w-2xl">
-              {isSyntheticRoot ? (
-                <RootBox node={currentNode} delay={0} />
-              ) : (
-                <CurrentDeptBar node={currentNode} />
-              )}
-            </div>
-          )}
+        {leaderLayout ? (
+          <LeaderRows
+            key={currentNode.id}
+            layout={leaderLayout}
+            vacancies={currentNode.vacancies}
+            locale={locale}
+            dict={dict}
+            highlightedEmployeeId={highlightedEmployeeId}
+            onOpen={(id) => goTo(id)}
+          />
+        ) : (
+          <div key={currentNode.id} className="flex min-w-fit flex-col items-center">
+            {!atTop && (
+              <div className="w-full max-w-2xl">
+                {isSyntheticRoot ? (
+                  <RootBox node={currentNode} delay={0} />
+                ) : (
+                  <CurrentDeptBar node={currentNode} />
+                )}
+              </div>
+            )}
 
-          {head && (
-            <div className={`w-full max-w-2xl ${atTop ? "" : "mt-4"}`}>
-              {!atTop && (
-                <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">{dict.headLabel}</p>
-              )}
-              <EmployeeCard
-                employee={head}
-                locale={locale}
-                dict={dict.employeeModal}
-                highlighted={head.id === highlightedEmployeeId}
-              />
-            </div>
-          )}
+            {head && (
+              <div className={`w-full max-w-2xl ${atTop ? "" : "mt-4"}`}>
+                {!atTop && (
+                  <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">{dict.headLabel}</p>
+                )}
+                <EmployeeCard
+                  employee={head}
+                  locale={locale}
+                  dict={dict.employeeModal}
+                  highlighted={head.id === highlightedEmployeeId}
+                />
+              </div>
+            )}
 
-          {(staff.length > 0 || currentNode.vacancies.length > 0) && (
-            <div className={`mt-6 w-full ${wideStaff ? "max-w-5xl" : "max-w-2xl"} space-y-4 border-t border-gray-200 pt-6`}>
-              {staff.length > 0 && (
-                <div className="flex flex-wrap justify-center gap-2">
-                  {staff.map((employee) => (
-                    <div
-                      key={employee.id}
-                      className={`w-full sm:w-[calc(50%_-_0.25rem)] ${wideStaff ? "lg:w-[calc((100%_-_1rem)/3)]" : ""}`}
-                    >
-                      <EmployeeCard
-                        employee={employee}
-                        locale={locale}
-                        dict={dict.employeeModal}
-                        highlighted={employee.id === highlightedEmployeeId}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-              {currentNode.vacancies.length > 0 && (
-                <div>
-                  <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">
-                    {dict.vacanciesTitle}
-                  </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {currentNode.vacancies.map((vacancy) => (
-                      <VacancyCard key={vacancy.id} vacancy={vacancy} label={dict.vacancyLabel} />
+            {(staff.length > 0 || currentNode.vacancies.length > 0) && (
+              <div className={`mt-6 w-full ${wideStaff ? "max-w-5xl" : "max-w-2xl"} space-y-4 border-t border-gray-200 pt-6`}>
+                {staff.length > 0 && (
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {staff.map((employee) => (
+                      <div
+                        key={employee.id}
+                        className={`w-full sm:w-[calc(50%_-_0.25rem)] ${wideStaff ? "lg:w-[calc((100%_-_1rem)/3)]" : ""}`}
+                      >
+                        <EmployeeCard
+                          employee={employee}
+                          locale={locale}
+                          dict={dict.employeeModal}
+                          highlighted={employee.id === highlightedEmployeeId}
+                        />
+                      </div>
                     ))}
                   </div>
-                </div>
-              )}
-            </div>
-          )}
+                )}
+                {currentNode.vacancies.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">
+                      {dict.vacanciesTitle}
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {currentNode.vacancies.map((vacancy) => (
+                        <VacancyCard key={vacancy.id} vacancy={vacancy} label={dict.vacancyLabel} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
-          {children.length > 0 && <ChildrenGrid nodes={children} onOpen={(id) => goTo(id)} />}
-        </div>
+            {children.length > 0 && <ChildrenGrid nodes={children} onOpen={(id) => goTo(id)} />}
+          </div>
+        )}
       </div>
     </div>
   );
