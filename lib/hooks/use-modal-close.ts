@@ -6,6 +6,11 @@ const CLOSE_MS = 160;
 /** Open modals, topmost last: Escape only closes the topmost one. */
 const openModals: symbol[] = [];
 
+/** Whether a modal (a popup, a full-size photo) is open: Escape then belongs to it, not to the page under it. */
+export function hasOpenModal(): boolean {
+  return openModals.length > 0;
+}
+
 /**
  * Closing with an exit animation. Call `close()` instead of `onClose` wherever
  * the user dismisses the modal: `closing` is true for CLOSE_MS (add

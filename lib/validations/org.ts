@@ -1,5 +1,17 @@
 import { z } from "zod";
 
+/** Optional free text of a department: "" or null = none, missing = leave the stored value as it is. */
+const optionalText = (max: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, message)
+    .nullable()
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value || null));
+
+export const DEPARTMENT_DIRECTIONS_MAX = 12;
+
 export const departmentSchema = z.object({
   name: z.string().trim().min(2, "Минимум 2 символа").max(200),
   parentId: z.string().cuid().nullable().optional(),
@@ -15,6 +27,19 @@ export const departmentSchema = z.object({
     .nullable()
     .optional()
     .transform((value) => (value === undefined ? undefined : value || null)),
+  // The side panel of the org chart: «Основные функции и задачи», the contacts and the main directions.
+  description: optionalText(1000, "Функции и задачи — не больше 1000 символов"),
+  phone: optionalText(40, "Телефон — не больше 40 символов"),
+  email: optionalText(120, "E-mail — не больше 120 символов").refine(
+    (value) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+    "Проверьте e-mail подразделения"
+  ),
+  location: optionalText(200, "Расположение — не больше 200 символов"),
+  // One direction per line in the admin form; empty lines are dropped there. Missing = leave as it is.
+  directions: z
+    .array(z.string().trim().min(1).max(160, "Направление — не больше 160 символов"))
+    .max(DEPARTMENT_DIRECTIONS_MAX, `Не больше ${DEPARTMENT_DIRECTIONS_MAX} направлений`)
+    .optional(),
 });
 
 // Admin -> Отделы, «Первая страница «Оргструктуры»»: who oversees a block (null = nobody, the block goes to the

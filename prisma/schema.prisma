@@ -101,6 +101,15 @@ model Department {
   // lib/department-icons.ts. Null = picked automatically from the name.
   icon String?
 
+  // «Основные функции и задачи» in the side panel of the org chart: a few lines on what the department does,
+  // written by HR in Admin -> Отделы. The contacts and the main directions below go to the same panel.
+  // Null / empty = the panel says they are not filled in yet.
+  description String?
+  phone      String?
+  email      String?
+  location   String?
+  directions String[] @default([])
+
   employees   Employee[]
   vacancies   Vacancy[]
   jobPostings JobPosting[]

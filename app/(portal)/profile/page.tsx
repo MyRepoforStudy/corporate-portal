@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { getLocale, getDictionary } from "@/lib/i18n";
 import { formatDateLong, formatTenure } from "@/lib/i18n/format";
-import { getProfileTeam, tenureSince } from "@/lib/profile-team";
+import { getProfileTeam } from "@/lib/profile-team";
+import { tenureSince } from "@/lib/tenure";
 
 export const dynamic = "force-dynamic";
 

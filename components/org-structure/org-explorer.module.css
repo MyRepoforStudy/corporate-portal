@@ -1,0 +1,1382 @@
+/* The interactive org chart (components/org-structure/org-explorer.tsx). Colors follow the portal theme: the
+   white/gray variables of app/globals.css flip in dark mode, the brand red stays. Durations are the ones of the
+   ТЗ; the global reduced-motion rule at the end of globals.css switches every transition here off. */
+
+.explorer {
+  --ox-surface: rgb(var(--c-white));
+  --ox-canvas: rgb(var(--c-gray-50));
+  --ox-border: rgb(var(--c-gray-200));
+  --ox-border-2: rgb(var(--c-gray-300));
+  --ox-border-hover: rgb(var(--c-gray-300));
+  --ox-line: rgb(var(--c-gray-300));
+  --ox-dot: rgb(var(--c-gray-200));
+  --ox-text: rgb(var(--c-gray-900));
+  --ox-text-2: rgb(var(--c-gray-600));
+  --ox-text-3: rgb(var(--c-gray-500));
+  --ox-text-4: rgb(var(--c-gray-400));
+  --ox-hover: rgb(var(--c-gray-100));
+  --ox-soft: rgb(var(--c-gray-100) / 0.75);
+  --ox-avatar: rgb(var(--c-gray-100));
+  --ox-brand: #d80010;
+  --ox-brand-7: #a80009;
+  --ox-brand-50: #fdecec;
+  --ox-brand-100: #fad0d2;
+  --ox-ring: rgba(216, 0, 16, 0.16);
+  --ox-sh1: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.07);
+  --ox-sh2: 0 12px 28px -8px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.06);
+  --ox-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* The page title above and the padding of the portal take about 11rem. */
+  height: calc(100vh - 11rem);
+  min-height: 560px;
+  color: var(--ox-text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+:global(.dark) .explorer {
+  --ox-brand-7: #f4a2a6;
+  --ox-brand-50: rgba(216, 0, 16, 0.16);
+  --ox-brand-100: rgba(216, 0, 16, 0.34);
+  --ox-ring: rgba(244, 162, 166, 0.28);
+  --ox-dot: rgb(var(--c-gray-100));
+  --ox-sh1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ox-sh2: 0 12px 28px -8px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.explorer [hidden] {
+  display: none !important;
+}
+
+/* ---------- Toolbar: search, expand all ---------- */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.search {
+  position: relative;
+  flex: 0 1 460px;
+  min-width: 260px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 12px;
+  top: 11px;
+  width: 16px;
+  height: 16px;
+  color: var(--ox-text-4);
+  pointer-events: none;
+}
+
+.search input {
+  width: 100%;
+  height: 38px;
+  border: 1px solid var(--ox-border-2);
+  border-radius: 10px;
+  background: var(--ox-surface);
+  padding: 0 12px 0 36px;
+  font: inherit;
+  color: var(--ox-text);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.search input::placeholder {
+  color: var(--ox-text-4);
+}
+
+.search input:focus {
+  border-color: var(--ox-brand);
+  box-shadow: 0 0 0 3px var(--ox-ring);
+}
+
+.results {
+  position: absolute;
+  left: 0;
+  top: 44px;
+  width: max(100%, 480px);
+  max-height: 440px;
+  overflow: auto;
+  background: var(--ox-surface);
+  border: 1px solid var(--ox-border);
+  border-radius: 12px;
+  box-shadow: var(--ox-sh2);
+  padding: 6px;
+  z-index: 30;
+}
+
+.rHead {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ox-text-4);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 8px 10px 4px;
+}
+
+.rItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.rItem:hover,
+.rActive {
+  background: var(--ox-hover);
+}
+
+.rText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rName,
+.rSub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rName {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.rSub {
+  font-size: 12px;
+  color: var(--ox-text-3);
+}
+
+.rName mark {
+  background: #fde68a;
+  color: inherit;
+  border-radius: 2px;
+}
+
+:global(.dark) .rName mark {
+  background: rgba(253, 230, 138, 0.35);
+}
+
+.rEmpty {
+  padding: 14px 10px;
+  color: var(--ox-text-3);
+  font-size: 13px;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--ox-border-2);
+  border-radius: 9px;
+  background: var(--ox-surface);
+  font-size: 13px;
+  color: var(--ox-text-2);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.btn:hover {
+  background: var(--ox-hover);
+  color: var(--ox-text);
+}
+
+.btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.btnPrimary {
+  background: var(--ox-brand);
+  border-color: var(--ox-brand);
+  color: #fff;
+}
+
+.btnPrimary:hover {
+  background: #a80009;
+  border-color: #a80009;
+  color: #fff;
+}
+
+.btnSm {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+.btnSm svg {
+  width: 15px;
+  height: 15px;
+}
+
+.wide {
+  width: 100%;
+  justify-content: center;
+  margin-top: 22px;
+  height: 38px;
+}
+
+.btn:focus-visible,
+.crumb:focus-visible,
+.iconBtn:focus-visible,
+.row:focus-visible,
+.expand:focus-visible,
+.miniItem:focus-visible,
+.more:focus-visible,
+.pathLink:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ox-ring);
+}
+
+/* ---------- Breadcrumbs ---------- */
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.crumbs li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sep {
+  width: 14px;
+  height: 14px;
+  color: var(--ox-text-4);
+}
+
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  color: var(--ox-text-3);
+  max-width: 280px;
+}
+
+.crumb svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.crumb span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.crumb:hover {
+  background: var(--ox-hover);
+  color: var(--ox-text);
+}
+
+.crumbCurrent {
+  color: var(--ox-text);
+  font-weight: 600;
+}
+
+/* ---------- Workspace: the canvas and the side panel ---------- */
+
+.ws {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.canvas {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  background-color: var(--ox-canvas);
+  background-image: radial-gradient(var(--ox-dot) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+  border: 1px solid var(--ox-border);
+  border-radius: 16px;
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.dragging {
+  cursor: grabbing;
+}
+
+.canvas:focus-visible {
+  box-shadow: 0 0 0 3px var(--ox-ring);
+}
+
+.stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.links path {
+  fill: none;
+  stroke: var(--ox-line);
+  stroke-width: 1.5;
+  stroke-dasharray: 1;
+  stroke-linejoin: round;
+  transition: d 0.38s var(--ox-ease), stroke 0.2s;
+}
+
+.links path[data-hot] {
+  stroke: var(--ox-brand);
+}
+
+/* ---------- Cards ---------- */
+
+.card {
+  position: absolute;
+  background: var(--ox-surface);
+  border: 1px solid var(--ox-border);
+  border-radius: 14px;
+  box-shadow: var(--ox-sh1);
+  overflow: hidden;
+  cursor: pointer;
+  transition: top 0.38s var(--ox-ease), left 0.38s var(--ox-ease), height 0.38s var(--ox-ease), border-color 0.2s,
+    box-shadow 0.2s, transform 0.2s var(--ox-ease);
+}
+
+.card:hover {
+  border-color: var(--ox-border-hover);
+  box-shadow: var(--ox-sh2);
+  transform: translateY(-2px);
+}
+
+.hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 14px;
+}
+
+.hit:focus-visible {
+  outline: none;
+}
+
+.card:has(.hit:focus-visible) {
+  box-shadow: 0 0 0 3px var(--ox-ring), var(--ox-sh1);
+}
+
+.focus {
+  box-shadow: var(--ox-sh2);
+}
+
+.focus::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: var(--ox-brand);
+}
+
+.card.selected {
+  border-color: var(--ox-brand);
+  box-shadow: 0 0 0 3px var(--ox-ring), var(--ox-sh2);
+}
+
+/* A person: the chairman, a leader */
+.personBody {
+  display: flex;
+  gap: 12px;
+  padding: 15px 14px 0;
+  height: 90px;
+}
+
+.personText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 1px;
+}
+
+.name {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.position {
+  font-size: 12px;
+  color: var(--ox-text-3);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 90px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 14px;
+  border-top: 1px solid var(--ox-hover);
+  font-size: 12px;
+  color: var(--ox-text-3);
+}
+
+.unit .foot {
+  top: 70px;
+}
+
+.area {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.grow {
+  flex: 1;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  color: var(--ox-text-2);
+  font-weight: 500;
+}
+
+.count svg {
+  width: 13px;
+  height: 13px;
+}
+
+.vacancyBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ox-brand-50);
+  color: var(--ox-brand-7);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vacancyBadge svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* A unit: icon and name (up to three lines); its head has a card of their own below */
+.unitBody {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  height: 70px;
+}
+
+.unitName {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.expand {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px 3px 8px;
+  margin-right: -5px;
+  border-radius: 7px;
+  color: var(--ox-text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.expand:hover {
+  background: var(--ox-hover);
+  color: var(--ox-text);
+}
+
+.expand svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.3s var(--ox-ease);
+}
+
+.expand[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* The head of a unit, under the unit's card */
+.headBody {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 0 14px 0 12px;
+}
+
+/* Avatars: a photo or the initials; leaders get a soft red ring */
+.avatar {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--ox-avatar);
+  color: var(--ox-text-2);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 50%;
+}
+
+.avatarRing {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ox-surface), 0 0 0 4px var(--ox-brand-100);
+}
+
+.away {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--ox-surface);
+}
+
+.awayVACATION {
+  background: #f59e0b;
+}
+
+.awaySICK_LEAVE {
+  background: #10b981;
+}
+
+.awayMATERNITY {
+  background: #8b5cf6;
+}
+
+/* The list of sub-units under a unit's head */
+.mini {
+  position: absolute;
+  padding: 6px 8px 8px 32px;
+  transition: top 0.38s var(--ox-ease), left 0.38s var(--ox-ease);
+}
+
+.mini::before {
+  content: "";
+  position: absolute;
+  left: 32px;
+  top: 0;
+  bottom: 23px;
+  width: 1px;
+  background: var(--ox-line);
+}
+
+.miniClosing {
+  pointer-events: none;
+  animation: oxFadeOut 0.18s ease forwards;
+}
+
+.miniItem {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px 0 16px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--ox-text-2);
+  text-align: left;
+  animation: oxRise 0.32s var(--ox-ease) backwards;
+}
+
+.miniItem::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 11px;
+  height: 1px;
+  background: var(--ox-line);
+}
+
+.miniItem:hover {
+  background: var(--ox-hover);
+  color: var(--ox-text);
+}
+
+.miniItem span:first-child {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.miniCount {
+  color: var(--ox-text-4);
+  font-size: 12px;
+}
+
+.miniItem.selected {
+  background: var(--ox-brand-50);
+  color: var(--ox-brand-7);
+}
+
+/* The people of a unit */
+.staff {
+  position: absolute;
+  background: var(--ox-soft);
+  border: 1px dashed var(--ox-border-2);
+  border-radius: 16px;
+  padding: 14px;
+  overflow: hidden;
+  transition: top 0.38s var(--ox-ease), left 0.38s var(--ox-ease), height 0.38s var(--ox-ease);
+}
+
+.staffHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ox-text-2);
+}
+
+.staffTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.staffTitle svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.staffTitle span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pills {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.pill {
+  font-weight: 600;
+  color: var(--ox-text-3);
+  background: var(--ox-hover);
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pillBrand {
+  background: var(--ox-brand-50);
+  color: var(--ox-brand-7);
+}
+
+.staffGrid {
+  display: grid;
+  gap: 10px;
+}
+
+.member {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 68px;
+  padding: 0 12px;
+  background: var(--ox-surface);
+  border: 1px solid var(--ox-border);
+  border-radius: 12px;
+  text-align: left;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s var(--ox-ease);
+}
+
+.member:hover {
+  border-color: var(--ox-border-hover);
+  box-shadow: var(--ox-sh2);
+  transform: translateY(-1px);
+}
+
+.member.selected {
+  border-color: var(--ox-brand);
+  box-shadow: 0 0 0 3px var(--ox-ring);
+}
+
+.member:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ox-ring);
+}
+
+.memberNew {
+  animation: oxRise 0.32s var(--ox-ease) backwards;
+}
+
+.memberText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.memberName {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.memberPosition {
+  font-size: 12px;
+  color: var(--ox-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vacancy {
+  cursor: default;
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--ox-border-2);
+}
+
+.vacancy:hover {
+  box-shadow: none;
+  transform: none;
+}
+
+.vacancyIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ox-hover);
+  color: var(--ox-text-4);
+}
+
+.vacancyIcon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.vacancyLabel {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ox-brand-7);
+}
+
+.more {
+  display: block;
+  margin: 10px auto 0;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--ox-brand-7);
+  font-weight: 500;
+}
+
+.more:hover {
+  background: var(--ox-brand-50);
+}
+
+/* ---------- Zoom and the hint ---------- */
+
+.zoom {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--ox-surface);
+  border: 1px solid var(--ox-border);
+  border-radius: 10px;
+  box-shadow: var(--ox-sh1);
+  padding: 3px;
+  z-index: 5;
+  cursor: default;
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: var(--ox-text-2);
+}
+
+.iconBtn:hover {
+  background: var(--ox-hover);
+  color: var(--ox-text);
+}
+
+.iconBtn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.zoomValue {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ox-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.zoomDivider {
+  width: 1px;
+  height: 18px;
+  background: var(--ox-border);
+  margin: 0 3px;
+}
+
+.hint {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  max-width: calc(100% - 214px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--ox-text-4);
+  background: var(--ox-canvas);
+  padding: 4px 8px;
+  border-radius: 8px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* ---------- Side panel ---------- */
+
+.panelWrap {
+  position: relative;
+  flex: none;
+  width: 0;
+  overflow: hidden;
+  transition: width 0.38s var(--ox-ease);
+}
+
+.panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  background: var(--ox-surface);
+  border: 1px solid var(--ox-border);
+  border-radius: 16px;
+  box-shadow: var(--ox-sh1);
+  opacity: 0;
+  transform: translateX(32px);
+  transition: opacity 0.3s ease, transform 0.38s var(--ox-ease), width 0.38s var(--ox-ease);
+}
+
+.open .panel {
+  opacity: 1;
+  transform: none;
+}
+
+.noAnim,
+.noAnim * {
+  transition: none !important;
+}
+
+.resizer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 16px;
+  cursor: col-resize;
+  z-index: 3;
+  outline: none;
+}
+
+.resizer::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  width: 4px;
+  height: 48px;
+  margin-top: -24px;
+  border-radius: 4px;
+  background: var(--ox-border-2);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.resizer:hover::after,
+.resizer:focus-visible::after,
+.resizing .resizer::after {
+  opacity: 1;
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 8px 0 20px;
+  border-bottom: 1px solid var(--ox-hover);
+  flex: none;
+}
+
+.panelKind {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ox-text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.panelClose {
+  margin-left: auto;
+}
+
+.panelBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  padding: 18px 12px 22px 20px;
+}
+
+.panelBody > * {
+  animation: oxRise 0.3s var(--ox-ease) both;
+}
+
+/* A hidden copy of the panel at the default width: what does not fit there sets the width of the real one. */
+.probe {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  bottom: auto;
+  height: auto;
+  opacity: 1;
+  transform: none;
+  transition: none;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.probe .panelBody > * {
+  animation: none;
+}
+
+.personTop,
+.unitTop {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.unitTop {
+  align-items: flex-start;
+}
+
+.bigName {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.bigPosition {
+  font-size: 13px;
+  color: var(--ox-text-2);
+  margin-top: 2px;
+}
+
+.unitPath {
+  font-size: 12px;
+  color: var(--ox-text-3);
+  margin-top: 4px;
+  line-height: 1.6;
+}
+
+.pathLink {
+  color: var(--ox-text-3);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  border-radius: 3px;
+}
+
+.pathLink:hover {
+  color: var(--ox-brand-7);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 999px;
+  padding: 2px 9px;
+  margin-top: 6px;
+}
+
+.chip svg {
+  width: 13px;
+  height: 13px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.section {
+  margin-top: 20px;
+}
+
+.section h3 {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ox-text-4);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.fact {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.factKey {
+  flex: none;
+  width: 132px;
+  color: var(--ox-text-3);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.factKey svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.factValue {
+  flex: 1;
+  min-width: 0;
+}
+
+.factValue a {
+  color: var(--ox-brand-7);
+  text-decoration: none;
+}
+
+.factValue a:hover {
+  text-decoration: underline;
+}
+
+.factValue small {
+  display: block;
+  color: var(--ox-text-3);
+  font-size: 12px;
+}
+
+.nowrap {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notSet {
+  color: var(--ox-text-4);
+  font-style: italic;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.row:hover {
+  background: var(--ox-hover);
+}
+
+.rowText {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.rowName {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.rowSub {
+  font-size: 12px;
+  color: var(--ox-text-3);
+}
+
+.unitRow {
+  font-size: 13px;
+  padding: 6px 8px;
+}
+
+.rowCount {
+  color: var(--ox-text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ox-brand);
+  flex: none;
+}
+
+.chevron {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--ox-text-4);
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.metrics2 {
+  grid-template-columns: repeat(2, 1fr);
+  margin: 0 0 10px;
+}
+
+.metric {
+  background: var(--ox-hover);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.metric b {
+  display: block;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.metric span {
+  font-size: 12px;
+  color: var(--ox-text-3);
+}
+
+.directions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.directions li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.directions svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--ox-brand);
+  margin-top: 2px;
+}
+
+.text {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ox-text-2);
+  margin: 0;
+  white-space: pre-line;
+}
+
+.vacancyList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.vacancyItem {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.vacancyItem svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--ox-brand);
+  margin-top: 2px;
+}
+
+.vacancyItem small {
+  display: block;
+  color: var(--ox-text-3);
+  font-size: 12px;
+}
+
+.empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--ox-text-3);
+}
+
+@keyframes oxRise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes oxFadeOut {
+  to {
+    opacity: 0;
+  }
+}

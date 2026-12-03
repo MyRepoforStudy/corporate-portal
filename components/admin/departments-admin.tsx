@@ -7,6 +7,7 @@ import { DepartmentHeadPicker, type EmployeeOption } from "@/components/admin/de
 import { DepartmentCurators } from "@/components/admin/department-curators";
 import { DepartmentIcon } from "@/components/org-structure/department-icon";
 import { DEPARTMENT_ICONS, autoDepartmentIconKey, departmentIconOption } from "@/lib/department-icons";
+import { DEPARTMENT_DIRECTIONS_MAX } from "@/lib/validations/org";
 
 type DepartmentWithCount = Department & {
   _count: { employees: number };
@@ -34,8 +35,26 @@ function buildLabels(departments: DepartmentWithCount[]): Map<string, string> {
   return labels;
 }
 
-// icon "" = picked from the name (see lib/department-icons.ts)
-const emptyForm = { name: "", parentId: "", order: "0", isPublished: true, icon: "" };
+// icon "" = picked from the name (see lib/department-icons.ts); directions = one per line
+const emptyForm = {
+  name: "",
+  parentId: "",
+  order: "0",
+  isPublished: true,
+  icon: "",
+  description: "",
+  phone: "",
+  email: "",
+  location: "",
+  directions: "",
+};
+const DESCRIPTION_MAX = 1000;
+
+const directionLines = (text: string) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
 
 export function DepartmentsAdmin() {
   const { items, isLoading, reload, create, update, remove } =
@@ -72,6 +91,11 @@ export function DepartmentsAdmin() {
       order: Number(form.order),
       isPublished: form.isPublished,
       icon: form.icon || null,
+      description: form.description.trim() || null,
+      phone: form.phone.trim() || null,
+      email: form.email.trim() || null,
+      location: form.location.trim() || null,
+      directions: directionLines(form.directions),
     };
     const result = editingId ? await update(editingId, payload) : await create(payload);
     if (result) {
@@ -91,6 +115,11 @@ export function DepartmentsAdmin() {
       order: String(dept.order),
       isPublished: dept.isPublished,
       icon: dept.icon ?? "",
+      description: dept.description ?? "",
+      phone: dept.phone ?? "",
+      email: dept.email ?? "",
+      location: dept.location ?? "",
+      directions: dept.directions.join("\n"),
     });
     setHeadEmployee(dept.headEmployee);
   }
@@ -184,6 +213,86 @@ export function DepartmentsAdmin() {
           />
           Опубликован
         </label>
+        <fieldset className="w-full space-y-3 border-t border-gray-100 pt-3">
+          <legend className="text-sm text-gray-500">
+            Боковая панель «Оргструктуры» — всё необязательно, незаполненное там помечено как «не указано»
+          </legend>
+          <div>
+            <label htmlFor="department-description" className="mb-1 block text-sm text-gray-700">
+              Основные функции и задачи
+            </label>
+            <textarea
+              id="department-description"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              rows={3}
+              maxLength={DESCRIPTION_MAX}
+              placeholder="Чем занимается подразделение: 2–3 предложения"
+              className="w-full max-w-3xl rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"
+            />
+            {form.description.length > DESCRIPTION_MAX - 100 && (
+              <p className="mt-0.5 text-xs text-gray-500">
+                {form.description.length} / {DESCRIPTION_MAX}
+              </p>
+            )}
+          </div>
+          <div>
+            <label htmlFor="department-directions" className="mb-1 block text-sm text-gray-700">
+              Направления деятельности{" "}
+              <span className="font-normal text-gray-500">(по одному в строке, до {DEPARTMENT_DIRECTIONS_MAX})</span>
+            </label>
+            <textarea
+              id="department-directions"
+              value={form.directions}
+              onChange={(e) => setForm({ ...form, directions: e.target.value })}
+              rows={4}
+              placeholder={"Подбор и адаптация персонала\nОбучение и развитие"}
+              className="w-full max-w-3xl rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"
+            />
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <div>
+              <label htmlFor="department-phone" className="mb-1 block text-sm text-gray-700">
+                Телефон приёмной
+              </label>
+              <input
+                id="department-phone"
+                type="tel"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                maxLength={40}
+                className="w-52 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"
+              />
+            </div>
+            <div>
+              <label htmlFor="department-email" className="mb-1 block text-sm text-gray-700">
+                E-mail подразделения
+              </label>
+              <input
+                id="department-email"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                maxLength={120}
+                className="w-64 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"
+              />
+            </div>
+            <div className="min-w-[16rem] flex-1">
+              <label htmlFor="department-location" className="mb-1 block text-sm text-gray-700">
+                Расположение
+              </label>
+              <input
+                id="department-location"
+                type="text"
+                value={form.location}
+                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                maxLength={200}
+                placeholder="Головной офис, 3 этаж"
+                className="w-full max-w-md rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"
+              />
+            </div>
+          </div>
+        </fieldset>
         <button
           type="submit"
           className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"

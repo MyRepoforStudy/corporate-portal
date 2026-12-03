@@ -89,6 +89,19 @@ function pluralRu(n: number, one: string, few: string, many: string): string {
   return many;
 }
 
+/**
+ * The form that goes with a number, from dictionary forms [one, few, many]: "сотрудник" / "сотрудника" /
+ * "сотрудников" for 1 / 3 / 5. Kazakh and Korean words do not change after a number, so there the first form is used.
+ */
+export function pluralWord(n: number, forms: string[], locale: Locale): string {
+  return locale === "ru" ? pluralRu(n, forms[0], forms[1], forms[2]) : forms[0];
+}
+
+/** The same with "{n}" in the forms: "24 сотрудника", "24 қызметкер", "직원 24명". */
+export function formatCount(n: number, forms: string[], locale: Locale): string {
+  return pluralWord(n, forms, locale).replace("{n}", String(n));
+}
+
 /** Time in the bank: "4 года 8 месяцев", "1 год", "11 месяцев", "меньше месяца"; "4 жыл 8 ай"; "4년 8개월". */
 export function formatTenure(years: number, months: number, locale: Locale): string {
   if (years <= 0 && months <= 0) {

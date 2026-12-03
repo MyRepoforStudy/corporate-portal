@@ -14,9 +14,9 @@ export interface CuratorBlock {
 }
 
 /**
- * Admin -> Отделы: who oversees each block right under the top department. The first page of the org chart is a
- * row per leader with the blocks they oversee (buildLeaderRows in lib/org-tree.ts); a block without a curator
- * goes to the row of the chairman. Every choice is saved at once.
+ * Admin -> Отделы: who oversees each block right under the top department. The first screen of the org chart is
+ * the chairman with the leaders below; a click on a leader opens the blocks they oversee (lib/org-explorer.ts). A
+ * block without a curator is the chairman's. Every choice is saved at once.
  */
 export function DepartmentCurators({
   blocks,
@@ -75,11 +75,11 @@ export function DepartmentCurators({
     <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-medium text-gray-900">Первая страница «Оргструктуры»: кто курирует блоки</h2>
+          <h2 className="text-sm font-medium text-gray-900">Первый экран «Оргструктуры»: кто курирует блоки</h2>
           <p className="mt-1 max-w-3xl text-xs text-gray-500">
-            На первой странице — строка на каждого руководителя: слева он, справа блоки, которые он курирует. Блок без
-            куратора стоит в строке председателя. Пока ни один блок не закреплён, страница выглядит по-старому.
-            Строки идут по полю «Порядок» блоков; сохраняется сразу.
+            На первом экране — председатель и под ним руководители, за которыми закреплены блоки; нажатие на
+            руководителя открывает его блоки. Блок без куратора — у председателя. Пока ни один блок не закреплён, под
+            председателем сразу идут все блоки. Порядок — по полю «Порядок» блоков; сохраняется сразу.
           </p>
         </div>
         <a href="/org-structure" className="shrink-0 text-sm text-brand-700 hover:underline dark:text-brand-300">
