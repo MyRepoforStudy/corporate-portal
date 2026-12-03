@@ -81,6 +81,31 @@ export function formatFileSize(bytes: number, locale: Locale): string {
   return locale === "ko" ? `${text}${unitKo}` : `${text.replace(".", ",")} ${unit}`;
 }
 
+function pluralRu(n: number, one: string, few: string, many: string): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return one;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+  return many;
+}
+
+/** Time in the bank: "4 года 8 месяцев", "1 год", "11 месяцев", "меньше месяца"; "4 жыл 8 ай"; "4년 8개월". */
+export function formatTenure(years: number, months: number, locale: Locale): string {
+  if (years <= 0 && months <= 0) {
+    return locale === "ko" ? "1개월 미만" : locale === "kk" ? "бір айдан аз" : "меньше месяца";
+  }
+  const parts =
+    locale === "ko"
+      ? [years > 0 && `${years}년`, months > 0 && `${months}개월`]
+      : locale === "kk"
+        ? [years > 0 && `${years} жыл`, months > 0 && `${months} ай`]
+        : [
+            years > 0 && `${years} ${pluralRu(years, "год", "года", "лет")}`,
+            months > 0 && `${months} ${pluralRu(months, "месяц", "месяца", "месяцев")}`,
+          ];
+  return parts.filter(Boolean).join(" ");
+}
+
 // Hand-rolled instead of Intl.DateTimeFormat(locale, { month: "long" }) -
 // kk-KZ has sparse CLDR coverage in some JS engines and silently falls back
 // to a garbled format instead of throwing, so there's no reliable way to

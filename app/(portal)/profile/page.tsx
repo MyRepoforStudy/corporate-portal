@@ -3,6 +3,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { getLocale, getDictionary } from "@/lib/i18n";
+import { formatDateLong, formatTenure } from "@/lib/i18n/format";
+import { getProfileTeam, tenureSince } from "@/lib/profile-team";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +20,29 @@ export default async function ProfilePage() {
   });
 
   const { employee, ...account } = user;
-  const dict = getDictionary(getLocale());
+  const locale = getLocale();
+  const dict = getDictionary(locale);
+
+  const team = employee ? await getProfileTeam(employee.id, employee.departmentId) : null;
+  const hired = employee?.hireDate ? tenureSince(employee.hireDate) : null;
+  const tenure =
+    employee?.hireDate && hired
+      ? {
+          text: formatTenure(hired.years, hired.months, locale),
+          since: dict.profile.tenureSince.replace("{date}", formatDateLong(employee.hireDate, locale, true)),
+        }
+      : null;
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="space-y-6">
       <h1 className="text-xl font-semibold text-gray-900">{dict.profile.pageTitle}</h1>
       <ProfileForm
         dict={dict.profile}
+        card={employee}
+        team={team}
+        tenure={tenure}
+        locale={locale}
+        orgDict={dict.orgStructure.employeeModal}
         account={{
           displayName: account.displayName,
           email: account.email,
