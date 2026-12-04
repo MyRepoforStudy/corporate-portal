@@ -47,6 +47,29 @@ body {
     "Helvetica Neue", Arial, sans-serif);
 }
 
+/* The width of the portal: the header and the content (app/(portal)/layout.tsx). A page can widen it into the
+   side margins, up to the window, with --page-extra on <html>: the org chart does that when it needs more room
+   (components/org-structure/org-explorer.tsx), and the marks of the margins step aside meanwhile. */
+:root {
+  --page-max: 1600px;
+}
+
+.page-shell {
+  max-width: calc(var(--page-max) + var(--page-extra, 0px));
+}
+
+html[data-page-flex] .page-shell {
+  transition: max-width 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.side-decoration {
+  transition: opacity 0.3s ease;
+}
+
+html[data-page-wide] .side-decoration {
+  opacity: 0;
+}
+
 @keyframes page-enter {
   from {
     opacity: 0;

@@ -30,7 +30,7 @@ export function Header({
 
   return (
     <header className="border-b border-gray-200 bg-white">
-      <div className="mx-auto flex max-w-[1600px] items-center justify-between px-6 py-3 lg:px-10">
+      <div className="page-shell mx-auto flex items-center justify-between px-6 py-3 lg:px-10">
         <Link href="/" className="flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.svg" alt="BNK Commercial Bank" className="h-7 w-auto" />
