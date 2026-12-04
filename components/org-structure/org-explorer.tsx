@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, House, Maximize, Minus, Plus, User, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, House, User, X } from "lucide-react";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { hasOpenModal } from "@/lib/hooks/use-modal-close";
 import {
@@ -22,11 +22,12 @@ import { ExplorerSearch } from "./org-explorer-search";
 import { layoutLevel, pairOf, type ChartLayout } from "./org-explorer-layout";
 import s from "./org-explorer.module.css";
 
-// The interactive org chart (docs/org-structure.md): one level at a time on a canvas that zooms and pans, a click
+// The interactive org chart (docs/org-structure.md): one level at a time on a canvas that pans, a click
 // on a card goes a level down with the card travelling to the top, the side panel shows the selected card and
 // the tree re-centres in the space the panel leaves. The levels and the facts come from lib/org-explorer.ts.
-// The zoom never changes by itself (100% until changed by hand): when the chart needs more room than the page
-// gives it, the page widens into its side margins (fitPage below, .page-shell in app/globals.css).
+// The chart is always at 100%, with no zoom: when it needs more room than the page gives it, the page widens
+// into its side margins up to the window (fitPage below, .page-shell in app/globals.css), and where the window
+// ends the rows of cards wrap (roomFor, layoutW).
 
 /** Durations of the ТЗ (ms): cards fade 250-350, the selected card moves 350-500, lines are redrawn after them. */
 const MOTION = { fade: 230, move: 440, enter: 320, stagger: 38, lines: 420 };
@@ -36,8 +37,6 @@ const EASE = "cubic-bezier(.2,.8,.2,1)";
 
 /** The top of the chart sits this far below the top of the canvas. */
 const TOP = 40;
-const MIN_SCALE = 0.35;
-const MAX_SCALE = 1.8;
 /** The side panel: gap to the canvas, default width, narrowest by hand, widest, and what the tree keeps at least. */
 const GAP = 16;
 const PANEL_MIN = 360;
@@ -234,6 +233,10 @@ function Explorer({
   const [resizing, setResizing] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [ready, setReady] = useState(false);
+  /** After the first frame: until then the cards take their places without gliding there. */
+  const [settled, setSettled] = useState(false);
+  /** The widest the chart may be (roomFor below): the rows of cards wrap to it. Unknown until mounted. */
+  const [layoutW, setLayoutW] = useState(Infinity);
   const reduced = useReducedMotion();
 
   // A link to this page while it is open can bring fresh data to the same chart: what is gone falls back to the top.
@@ -242,8 +245,8 @@ function Explorer({
   const lk = levelKey(level);
   const content = useMemo(() => model.content(level), [model, level]);
   const chart = useMemo(
-    () => layoutLevel(content, model, { expanded, closing, staffAll: staffAll.has(lk) }),
-    [content, model, expanded, closing, staffAll, lk]
+    () => layoutLevel(content, model, { expanded, closing, staffAll: staffAll.has(lk), maxWidth: layoutW }),
+    [content, model, expanded, closing, staffAll, lk, layoutW]
   );
   const path = useMemo(() => model.path(level), [model, level]);
   const maxPanelW = Math.max(PANEL_MIN, Math.min(PANEL_MAX, wsWidth - GAP - TREE_MIN));
@@ -253,7 +256,6 @@ function Explorer({
   const canvasRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
-  const zoomRef = useRef<HTMLSpanElement>(null);
   const pwrapRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -266,9 +268,9 @@ function Explorer({
   });
   const timings = () => (live.current.reduced ? STILL : MOTION);
 
-  /* ---------- View: zoom, pan, centring in the space the panel leaves ---------- */
+  /* ---------- View: always at 100%, panning, centring in the space the panel leaves ---------- */
 
-  const view = useRef({ s: 1, px: 0, py: 0 });
+  const view = useRef({ px: 0, py: 0 });
   const stageSize = useRef({ w: chart.width, h: chart.height });
   const tweenRaf = useRef(0);
 
@@ -277,15 +279,13 @@ function Explorer({
     const stage = stageRef.current;
     if (!canvas || !stage) return;
     const v = view.current;
-    const tx = (canvas.clientWidth - stageSize.current.w * v.s) / 2 + v.px;
-    const ty = TOP + v.py;
-    stage.style.transform = `translate(${tx}px,${ty}px) scale(${v.s})`;
-    if (zoomRef.current) zoomRef.current.textContent = `${Math.round(v.s * 100)}%`;
+    const tx = (canvas.clientWidth - stageSize.current.w) / 2 + v.px;
+    stage.style.transform = `translate(${tx}px,${TOP + v.py}px)`;
   });
 
-  /* The page widens into its side margins when the chart at its zoom needs more room than the page gives it,
-     up to the width of the window; the rest is panning. The page (header and content, app/(portal)/layout.tsx)
-     is as wide as --page-max + --page-extra (.page-shell in app/globals.css); this sets --page-extra on <html>. */
+  /* The page widens into its side margins when the chart needs more room than the page gives it, up to the
+     width of the window. The page (header and content, app/(portal)/layout.tsx) is as wide as --page-max +
+     --page-extra (.page-shell in app/globals.css); this sets --page-extra on <html>. */
   const pageExtra = useRef(0);
   const pageMetrics = () => {
     const ws = wsRef.current;
@@ -296,11 +296,11 @@ function Explorer({
     // The menu and the paddings around the workspace do not change with the width of the page.
     return { base, window: root.clientWidth, around: shell.clientWidth - ws.clientWidth };
   };
-  const fitPage = useStable((scale: number = view.current.s) => {
+  const fitPage = useStable(() => {
     const m = pageMetrics();
     if (!m) return;
     const { panelOpen: open, panelW: width } = live.current;
-    const need = stageSize.current.w * scale + (open ? GAP + width : 0) + m.around;
+    const need = stageSize.current.w + (open ? GAP + width : 0) + m.around;
     const extra = Math.round(clamp(need - m.base, 0, Math.max(0, m.window - m.base)));
     if (Math.abs(extra - pageExtra.current) < 2) return;
     pageExtra.current = extra;
@@ -308,6 +308,18 @@ function Explorer({
     root.style.setProperty("--page-extra", `${extra}px`);
     root.toggleAttribute("data-page-wide", extra > 0);
   });
+  /** The widest the chart may be: the canvas once the page has grown to the window, beside the panel as it is. */
+  const roomFor = () => {
+    const m = pageMetrics();
+    if (!m) return Infinity;
+    const { panelOpen: open, panelW: width } = live.current;
+    return Math.floor(m.window - m.around - (open ? GAP + width : 0));
+  };
+  /** The rows of cards wrap to that room. While a level changes, the old one keeps its rows and the next one
+      takes the room as it is by then (navigate). */
+  const syncLayout = () => {
+    if (!engine.current.busy) setLayoutW(roomFor());
+  };
   /** The canvas width once the page and the panel have finished widening, opening, closing or resizing. */
   const finalCanvasW = () => {
     const ws = wsRef.current;
@@ -318,15 +330,15 @@ function Explorer({
     const { panelOpen: open, panelW: width } = live.current;
     return wsWidthFinal - (open ? GAP + width : 0) - (canvas.offsetWidth - canvas.clientWidth);
   };
-  /** Animates only the given keys of the view. */
-  const tween = useStable((to: Partial<{ s: number; px: number; py: number }>, duration: number = 420) => {
+  /** Animates the pan. */
+  const tween = useStable((to: Partial<{ px: number; py: number }>, duration: number = 420) => {
     cancelAnimationFrame(tweenRaf.current);
     if (live.current.reduced || !duration) {
       Object.assign(view.current, to);
       applyView();
       return;
     }
-    const keys = Object.keys(to) as ("s" | "px" | "py")[];
+    const keys = Object.keys(to) as ("px" | "py")[];
     const from = Object.fromEntries(keys.map((key) => [key, view.current[key]])) as Record<string, number>;
     const t0 = performance.now();
     const step = (now: number) => {
@@ -338,46 +350,30 @@ function Explorer({
     };
     tweenRaf.current = requestAnimationFrame(step);
   });
-  const zoomAt = (mx: number, my: number, factor: number) => {
-    const cw = canvasRef.current!.clientWidth;
-    const v = view.current;
-    const s1 = clamp(v.s * factor, MIN_SCALE, MAX_SCALE);
-    const tx0 = (cw - stageSize.current.w * v.s) / 2 + v.px;
-    const ty0 = TOP + v.py;
-    const sx = (mx - tx0) / v.s;
-    const sy = (my - ty0) / v.s;
-    return { s: s1, px: mx - sx * s1 - (cw - stageSize.current.w * s1) / 2, py: my - sy * s1 - TOP };
-  };
   const clampPan = () => {
     const canvas = canvasRef.current!;
     const v = view.current;
-    const ex = Math.max(0, (stageSize.current.w * v.s - canvas.clientWidth) / 2) + 160;
+    const ex = Math.max(0, (stageSize.current.w - canvas.clientWidth) / 2) + 160;
     v.px = clamp(v.px, -ex, ex);
-    v.py = clamp(v.py, Math.min(0, canvas.clientHeight - TOP - stageSize.current.h * v.s - 24) - 120, 120);
-  };
-  const zoomBy = (factor: number) => {
-    const canvas = canvasRef.current!;
-    const to = zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, factor);
-    tween(to, 240);
-    fitPage(to.s);
-  };
-  const resetView = () => {
-    tween({ s: 1, px: 0, py: 0 }, 420);
-    fitPage(1);
+    v.py = clamp(v.py, Math.min(0, canvas.clientHeight - TOP - stageSize.current.h - 24) - 120, 120);
   };
 
   // The canvas follows the page and the panel: it widens with the page and narrows while the panel opens, and
-  // the tree re-centres frame by frame.
+  // the tree re-centres frame by frame. A new width of the window may wrap the rows anew.
   useIsoLayoutEffect(() => {
     const canvas = canvasRef.current!;
     const ws = wsRef.current!;
     const onCanvas = new ResizeObserver(() => applyView());
     const onWorkspace = new ResizeObserver(() => setWsWidth(ws.clientWidth));
-    const onWindow = () => fitPage();
+    const onWindow = () => {
+      fitPage();
+      syncLayout();
+    };
     onCanvas.observe(canvas);
     onWorkspace.observe(ws);
     window.addEventListener("resize", onWindow);
     setWsWidth(ws.clientWidth);
+    setLayoutW(roomFor());
     return () => {
       onCanvas.disconnect();
       onWorkspace.disconnect();
@@ -399,38 +395,31 @@ function Explorer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chart.width, chart.height, lk]);
 
-  // The panel makes room for itself by widening the page; while its edge is dragged the page keeps still.
+  // The panel makes room for itself: the page widens and, where the window ends, the rows wrap. While its edge
+  // is dragged everything keeps still.
   useIsoLayoutEffect(() => {
-    if (!resizing) fitPage();
+    if (resizing) return;
+    fitPage();
+    syncLayout();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panelOpen, panelW, resizing]);
 
-  // Ctrl + wheel zooms at the pointer, the wheel alone pans (the page itself does not scroll here).
+  // The wheel pans (the page itself does not scroll here). Ctrl + wheel is left to the browser: the chart has no
+  // zoom of its own.
   useEffect(() => {
     const canvas = canvasRef.current!;
-    let settle = 0;
     const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey) return;
       event.preventDefault();
       cancelAnimationFrame(tweenRaf.current);
       const v = view.current;
-      if (event.ctrlKey || event.metaKey) {
-        const rect = canvas.getBoundingClientRect();
-        Object.assign(v, zoomAt(event.clientX - rect.left, event.clientY - rect.top, Math.exp(-event.deltaY * 0.0022)));
-        // The page follows the new zoom once the wheel stops, not on every step of it.
-        window.clearTimeout(settle);
-        settle = window.setTimeout(() => fitPage(), 180);
-      } else {
-        v.px -= event.shiftKey ? event.deltaY : event.deltaX;
-        v.py -= event.shiftKey ? 0 : event.deltaY;
-        clampPan();
-      }
+      v.px -= event.shiftKey ? event.deltaY : event.deltaX;
+      v.py -= event.shiftKey ? 0 : event.deltaY;
+      clampPan();
       applyView();
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      canvas.removeEventListener("wheel", onWheel);
-      window.clearTimeout(settle);
-    };
+    return () => canvas.removeEventListener("wheel", onWheel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -497,7 +486,9 @@ function Explorer({
       const flips = pairs.map((pair) => ({ rect: pair.el.getBoundingClientRect(), key: pair.key }));
       if (from && opt.to && nextKeys.has(opt.to)) flips.push({ rect: from.getBoundingClientRect(), key: opt.to });
 
-      // 2. The next level replaces it, centred anew.
+      // 2. The next level replaces it, centred anew, its rows wrapped to the room there is now (the panel may
+      //    have opened meanwhile).
+      const room = roomFor();
       view.current.px = 0;
       view.current.py = 0;
       flushSync(() => {
@@ -505,9 +496,16 @@ function Explorer({
         setClosing(EMPTY);
         setStaffAnimate(false);
         setStaffKeep(null);
+        setLayoutW(room);
       });
       const layer = layerRef.current;
       if (!layer) return;
+      const shownChart = layoutLevel(nextContent, now.model, {
+        expanded: now.expanded,
+        closing: EMPTY,
+        staffAll: now.staffAll.has(levelKey(next)),
+        maxWidth: room,
+      });
 
       if (opt.reselect) {
         const { sel: selected, panelOpen: open } = live.current;
@@ -515,7 +513,6 @@ function Explorer({
       }
 
       // 3. The shared cards travel from where they were (shared element transition)...
-      const scale = view.current.s;
       const moving = flips.length > 0 && T.move > 0;
       const arrived = new Set<Element>();
       if (moving) {
@@ -529,14 +526,14 @@ function Explorer({
           const frames = same
             ? [
                 {
-                  transform: `translate(${(src.left - to.left) / scale}px,${(src.top - to.top) / scale}px) scale(${src.width / to.width},${src.height / to.height})`,
+                  transform: `translate(${src.left - to.left}px,${src.top - to.top}px) scale(${src.width / to.width},${src.height / to.height})`,
                 },
                 { transform: "none" },
               ]
             : [
                 {
                   opacity: 0,
-                  transform: `translate(${(src.left + src.width / 2 - to.left - to.width / 2) / scale}px,${(src.top + src.height / 2 - to.top - to.height / 2) / scale}px) scale(.55)`,
+                  transform: `translate(${src.left + src.width / 2 - to.left - to.width / 2}px,${src.top + src.height / 2 - to.top - to.height / 2}px) scale(.55)`,
                 },
                 { opacity: 1, transform: "none" },
               ];
@@ -553,7 +550,7 @@ function Explorer({
       }
       // 4. ...and the rest comes in below them, the lines drawing themselves.
       const t0 = moving ? T.move * 0.45 : 0;
-      const end = animateIn(layer, nextChart, nextContent, arrived, t0, T);
+      const end = animateIn(layer, shownChart, nextContent, arrived, t0, T);
       await wait(Math.max(moving ? T.move : 0, end));
       opt.after?.();
     } finally {
@@ -561,6 +558,8 @@ function Explorer({
       const pending = eng.pending;
       eng.pending = null;
       if (pending) void navigate(pending[0], pending[1]);
+      // What changed meanwhile (the width of the panel for the new selection) wraps the rows now.
+      else syncLayout();
     }
   });
 
@@ -625,13 +624,9 @@ function Explorer({
     const ch = canvas.clientHeight;
     const layerRect = layer.getBoundingClientRect();
     const rect = el.getBoundingClientRect();
-    const x = (rect.left - layerRect.left) / v.s;
-    const y = (rect.top - layerRect.top) / v.s;
-    const tx = (cw - stageSize.current.w * v.s) / 2 + v.px;
-    const ty = TOP + v.py;
-    const left = tx + x * v.s;
+    const left = (cw - stageSize.current.w) / 2 + v.px + (rect.left - layerRect.left);
     const right = left + rect.width;
-    const top = ty + y * v.s;
+    const top = TOP + v.py + (rect.top - layerRect.top);
     const bottom = top + rect.height;
     let px = v.px;
     let py = v.py;
@@ -870,8 +865,12 @@ function Explorer({
       const key = initial.sel;
       window.setTimeout(() => reveal(key, true), end + 60);
     }
-    // The page opens already as wide as the chart needs; from then on it widens and narrows smoothly.
-    const flex = requestAnimationFrame(() => document.documentElement.setAttribute("data-page-flex", ""));
+    // The page opens already as wide as the chart needs and the rows already wrapped to the window; from then on
+    // the page and the cards move smoothly.
+    const flex = requestAnimationFrame(() => {
+      document.documentElement.setAttribute("data-page-flex", "");
+      setSettled(true);
+    });
     return () => cancelAnimationFrame(flex);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -943,12 +942,12 @@ function Explorer({
       <div className={s.ws} ref={wsRef}>
         <section
           ref={canvasRef}
-          className={cx(s.canvas, dragging && s.dragging)}
+          className={cx(s.canvas, dragging && s.dragging, !settled && s.noAnim)}
           tabIndex={0}
           aria-label={t.canvasLabel}
           onPointerDown={(event) => {
             if (event.button !== 0) return;
-            if ((event.target as Element).closest(`button, a, input, .${s.card}, .${s.zoom}`)) return;
+            if ((event.target as Element).closest(`button, a, input, .${s.card}`)) return;
             drag.current = { x: event.clientX, y: event.clientY, px: view.current.px, py: view.current.py, id: event.pointerId };
             moved.current = false;
           }}
@@ -973,10 +972,7 @@ function Explorer({
           onPointerCancel={endDrag}
           onKeyDown={(event) => {
             if (event.target !== event.currentTarget) return;
-            if (event.key === "+" || event.key === "=") zoomBy(1.2);
-            else if (event.key === "-") zoomBy(1 / 1.2);
-            else if (event.key === "0") resetView();
-            else if (event.key.startsWith("Arrow")) {
+            if (event.key.startsWith("Arrow")) {
               const step = 48;
               view.current.px += event.key === "ArrowLeft" ? step : event.key === "ArrowRight" ? -step : 0;
               view.current.py += event.key === "ArrowUp" ? step : event.key === "ArrowDown" ? -step : 0;
@@ -1007,21 +1003,6 @@ function Explorer({
             </div>
           </div>
           <div className={s.hint}>{t.hint}</div>
-          <div className={s.zoom} role="group" aria-label={t.zoomLabel}>
-            <button type="button" className={s.iconBtn} aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomBy(1 / 1.2)}>
-              <Minus aria-hidden="true" />
-            </button>
-            <span className={s.zoomValue} ref={zoomRef}>
-              100%
-            </span>
-            <button type="button" className={s.iconBtn} aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomBy(1.2)}>
-              <Plus aria-hidden="true" />
-            </button>
-            <span className={s.zoomDivider} aria-hidden="true" />
-            <button type="button" className={s.iconBtn} aria-label={t.zoomReset} title={t.zoomReset} onClick={resetView}>
-              <Maximize aria-hidden="true" />
-            </button>
-          </div>
         </section>
 
         <div

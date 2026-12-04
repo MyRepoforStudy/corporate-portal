@@ -1,8 +1,11 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { User, X } from "lucide-react";
 import { useModalClose } from "@/lib/hooks/use-modal-close";
 
+/** The photo over the whole page. It goes straight into <body>: inside a parent with a transform, a filter or a
+ * kept animation (the side panel of the org chart, a modal) a fixed overlay would be trapped in that parent. */
 export function PhotoLightbox({
   src,
   onClose,
@@ -14,7 +17,8 @@ export function PhotoLightbox({
 }) {
   const { closing, close } = useModalClose(onClose);
 
-  return (
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div
       className={`modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 ${closing ? "is-closing" : ""}`}
       onClick={close}
@@ -35,7 +39,8 @@ export function PhotoLightbox({
         onClick={(e) => e.stopPropagation()}
         className="modal-panel max-h-[85vh] max-w-[85vw] select-none rounded-lg object-contain shadow-2xl"
       />
-    </div>
+    </div>,
+    document.body
   );
 }
 

@@ -10,6 +10,9 @@ export const HEAD_H = 68;
 const HEAD_GAP = 18;
 const COL_GAP = 24;
 const MARGIN = 56;
+/** The least room at each side of the widest row when the rows have to wrap to the canvas: the chart's own margin
+    may shrink to it. The edges of the canvas fade over 28px (.viewport in org-explorer.module.css). */
+const FIT_SIDE = 32;
 const ROW_GAP = 76;
 const STAFF_GAP = 44;
 export const STAFF_CARD_W = 252;
@@ -64,6 +67,9 @@ export interface LayoutState {
   closing: ReadonlySet<string>;
   /** The box of people shows everyone, not the first STAFF_CAP. */
   staffAll: boolean;
+  /** The room the chart has (px, the width of the canvas): the rows of cards and the box of people wrap so that
+      they fit in it with FIT_SIDE at each side. Leave it out for no limit. */
+  maxWidth?: number;
 }
 
 export const miniListHeight = (count: number) =>
@@ -111,11 +117,17 @@ export function layoutLevel(content: LevelContent, model: OrgModel, state: Layou
   };
 
   const kids = content.kids;
-  const cols = kids.length <= 5 ? kids.length : 4;
+  // Up to five cards make one row, more go four to a row - unless the room is narrower: then the rows wrap to
+  // what fits, evened out (five cards where four would fit make 3 + 2, not 4 + 1).
+  const room = (state.maxWidth ?? Infinity) - 2 * FIT_SIDE;
+  const fit = Math.max(1, Math.floor((room + COL_GAP) / (CARD_W + COL_GAP)));
+  let cols = kids.length <= 5 ? kids.length : 4;
+  if (cols > fit) cols = Math.ceil(kids.length / Math.ceil(kids.length / fit));
   const rows = cols ? Math.ceil(kids.length / cols) : 0;
   const rowWidth = cols ? cols * CARD_W + (cols - 1) * COL_GAP : 0;
   const items = content.staff.length + content.vacancies.length;
-  const staffCols = Math.min(3, items);
+  const staffFit = Math.max(1, Math.floor((room - 30 + STAFF_CARD_GAP) / (STAFF_CARD_W + STAFF_CARD_GAP)));
+  const staffCols = Math.min(3, items, staffFit);
   const staffWidth = items ? staffCols * STAFF_CARD_W + (staffCols - 1) * STAFF_CARD_GAP + 30 : 0;
   const width = Math.max(CARD_W, rowWidth, staffWidth) + 2 * MARGIN;
   const cx = width / 2;

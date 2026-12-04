@@ -13,7 +13,7 @@
   --ox-text-3: rgb(var(--c-gray-500));
   --ox-text-4: rgb(var(--c-gray-400));
   --ox-hover: rgb(var(--c-gray-100));
-  --ox-soft: rgb(var(--c-gray-100) / 0.75);
+  --ox-soft: rgb(var(--c-gray-100) / 0.96);
   --ox-avatar: rgb(var(--c-gray-100));
   --ox-brand: #d80010;
   --ox-brand-7: #a80009;
@@ -649,10 +649,15 @@ button.crumb:hover {
   background: #8b5cf6;
 }
 
-/* The list of sub-units under a unit's head */
+/* The list of sub-units under a unit's head: a card of its own, not text on the page background */
 .mini {
   position: absolute;
-  padding: 6px 8px 8px 32px;
+  margin-top: 6px;
+  padding: 5px 8px 7px 32px;
+  background: var(--ox-surface);
+  border: 1px solid var(--ox-border);
+  border-radius: 12px;
+  box-shadow: var(--ox-sh1);
   transition: top 0.38s var(--ox-ease), left 0.38s var(--ox-ease);
 }
 
@@ -897,23 +902,7 @@ button.crumb:hover {
   background: var(--ox-brand-50);
 }
 
-/* ---------- Zoom and the hint ---------- */
-
-.zoom {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  background: var(--ox-surface);
-  border: 1px solid var(--ox-border);
-  border-radius: 10px;
-  box-shadow: var(--ox-sh1);
-  padding: 3px;
-  z-index: 5;
-  cursor: default;
-}
+/* ---------- Buttons with an icon and the hint ---------- */
 
 .iconBtn {
   display: inline-flex;
@@ -935,26 +924,11 @@ button.crumb:hover {
   height: 16px;
 }
 
-.zoomValue {
-  min-width: 44px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--ox-text-2);
-  font-variant-numeric: tabular-nums;
-}
-
-.zoomDivider {
-  width: 1px;
-  height: 18px;
-  background: var(--ox-border);
-  margin: 0 3px;
-}
-
 .hint {
   position: absolute;
   left: 14px;
   bottom: 14px;
-  max-width: calc(100% - 214px);
+  max-width: calc(100% - 28px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1066,8 +1040,10 @@ button.crumb:hover {
   padding: 18px 12px 22px 20px;
 }
 
+/* "backwards", not "both": an animation kept after its end makes the block the frame of everything fixed inside
+   it (Chrome), and a full-size photo would open inside the panel instead of over the page. */
 .panelBody > * {
-  animation: oxRise 0.3s var(--ox-ease) both;
+  animation: oxRise 0.3s var(--ox-ease) backwards;
 }
 
 /* A hidden copy of the panel at the default width: what does not fit there sets the width of the real one. */
