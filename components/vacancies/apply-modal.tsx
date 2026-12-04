@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, useRef, useState, type FormEvent } from "react";
-import { CheckCircle2, FileText, Lock, Paperclip, X } from "lucide-react";
+import { Fragment, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { FileText, Lock, Paperclip, X } from "lucide-react";
 import type { Dictionary } from "@/lib/i18n";
 import type { Applicant } from "@/lib/vacancy-email";
 import { useModalClose } from "@/lib/hooks/use-modal-close";
@@ -22,6 +22,108 @@ function fileProblem(file: File): "errorEmpty" | "errorTooBig" | "errorFormat" |
   if (file.size === 0) return "errorEmpty";
   if (file.size > RESUME_MAX_BYTES) return "errorTooBig";
   return null;
+}
+
+const MORPH_MS = 380;
+
+/**
+ * The window grows out of the button that opened it: a red shape flies from the button to the window's place and
+ * takes the window's colour, then the window shows in it. Only when the button is known and motion is welcome.
+ */
+function useGrowFrom(origin: DOMRect | null | undefined) {
+  const panel = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!el || !origin || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const to = el.getBoundingClientRect();
+    const background = getComputedStyle(el).backgroundColor;
+    // The window's own rise (.modal-panel) is called off; its closing animation still works (another name).
+    el.getAnimations().forEach((animation) => animation.cancel());
+    el.style.opacity = "0";
+
+    const ghost = document.createElement("div");
+    ghost.setAttribute("aria-hidden", "true");
+    Object.assign(ghost.style, {
+      position: "fixed",
+      zIndex: "30",
+      pointerEvents: "none",
+      left: `${to.left}px`,
+      top: `${to.top}px`,
+      width: `${to.width}px`,
+      height: `${to.height}px`,
+      borderRadius: "12px",
+      background,
+      boxShadow: "0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)",
+    });
+    document.body.appendChild(ghost);
+
+    const flight = ghost.animate(
+      [
+        {
+          left: `${origin.left}px`,
+          top: `${origin.top}px`,
+          width: `${origin.width}px`,
+          height: `${origin.height}px`,
+          borderRadius: "6px",
+          backgroundColor: "#d80010",
+        },
+        { backgroundColor: "#d80010", offset: 0.25 },
+        {
+          left: `${to.left}px`,
+          top: `${to.top}px`,
+          width: `${to.width}px`,
+          height: `${to.height}px`,
+          borderRadius: "12px",
+          backgroundColor: background,
+        },
+      ],
+      { duration: MORPH_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
+    );
+    let fade: Animation | null = null;
+    flight.onfinish = () => {
+      el.style.opacity = "";
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: "ease-out" });
+      fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-out", fill: "forwards" });
+      fade.onfinish = () => ghost.remove();
+    };
+
+    return () => {
+      flight.cancel();
+      fade?.cancel();
+      ghost.remove();
+      el.style.opacity = "";
+    };
+    // The window grows only when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return panel;
+}
+
+/** «Резюме отправлено»: a circle is drawn, then a tick in it (.check-draw in globals.css). */
+function SentCheck() {
+  return (
+    <span className="relative flex h-16 w-16 items-center justify-center">
+      <span className="fade-in absolute inset-0 rounded-full bg-green-50 dark:bg-green-950/40" aria-hidden="true" />
+      <svg
+        viewBox="0 0 52 52"
+        className="check-draw relative h-12 w-12 text-green-600 dark:text-green-400"
+        aria-hidden="true"
+      >
+        <circle cx="26" cy="26" r="23" fill="none" stroke="currentColor" strokeWidth="2.5" pathLength={1} />
+        <path
+          d="M15.5 27 L23 34.5 L37 19.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          pathLength={1}
+        />
+      </svg>
+    </span>
+  );
 }
 
 function errorForStatus(status: number | undefined, dict: ModalDict): string {
@@ -45,13 +147,17 @@ export function ApplyModal({
   posting,
   applicant,
   dict,
+  origin,
   onClose,
 }: {
   posting: { id: string; title: string; department: string | null };
   applicant: ApplicantPreview;
   dict: ModalDict;
+  /** The button that opened the window (its place on screen): the window grows out of it. */
+  origin?: DOMRect | null;
   onClose: () => void;
 }) {
+  const panel = useGrowFrom(origin);
   const [file, setFile] = useState<File | null>(null);
   const [letter, setLetter] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -128,6 +234,7 @@ export function ApplyModal({
       }}
     >
       <div
+        ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby="apply-modal-title"
@@ -157,13 +264,18 @@ export function ApplyModal({
 
         {phase === "sent" ? (
           <div className="flex flex-col items-center gap-2 px-6 py-10 text-center" role="status">
-            <CheckCircle2 className="h-12 w-12 text-green-600 dark:text-green-400" aria-hidden="true" />
-            <p className="text-base font-medium text-gray-900">{dict.sent}</p>
-            <p className="text-sm text-gray-500">{posting.title}</p>
+            <SentCheck />
+            <p className="reveal mt-1 text-base font-medium text-gray-900" style={{ animationDelay: "0.45s" }}>
+              {dict.sent}
+            </p>
+            <p className="reveal text-sm text-gray-500" style={{ animationDelay: "0.55s" }}>
+              {posting.title}
+            </p>
             <button
               type="button"
               onClick={close}
-              className="mt-3 rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              className="reveal mt-3 rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              style={{ animationDelay: "0.65s" }}
             >
               {dict.close}
             </button>

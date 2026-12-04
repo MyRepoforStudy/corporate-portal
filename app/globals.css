@@ -448,6 +448,91 @@ html[data-page-wide] .side-decoration {
   animation: icon-spin-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Cards that rise into place as they come into view (components/ui/appear-scope.tsx): «Компас новичка»,
+   «Обучение», «Вакансии». On their own they rise when the page loads, in turn (--reveal-i, set inline); inside an
+   AppearScope an item below the window waits hidden until it is scrolled to, and so do the effects that belong to
+   its appearance (.appear-grow, .badge-shine). */
+[data-appear] {
+  animation: reveal-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(min(var(--reveal-i, 0), 8) * 70ms);
+}
+
+[data-appear-scope][data-animate] [data-appear]:not([data-in]) {
+  animation: none;
+  opacity: 0;
+}
+
+[data-appear-scope][data-animate] [data-appear]:not([data-in]) .appear-grow,
+[data-appear-scope][data-animate] [data-appear]:not([data-in]) .badge-shine::after {
+  animation: none;
+}
+
+/* A bar that fills from the left once its card has appeared (the deadline of a vacancy) */
+@keyframes appear-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.appear-grow {
+  transform-origin: left center;
+  animation: appear-grow 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(0.3s + min(var(--reveal-i, 0), 8) * 70ms);
+}
+
+/* «Новое»: a band of light crosses the badge once, after its card has appeared */
+.badge-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.badge-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.7) 50%, transparent 80%);
+  animation: badge-shine 0.9s ease-in-out forwards;
+  animation-delay: calc(0.55s + min(var(--reveal-i, 0), 8) * 70ms);
+}
+
+@keyframes badge-shine {
+  to {
+    transform: translateX(120%);
+  }
+}
+
+/* «Резюме отправлено»: the circle is drawn, then the tick, then it gives a little bounce (pathLength="1" on both) */
+.check-draw circle,
+.check-draw path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.check-draw circle {
+  animation: check-stroke 0.5s cubic-bezier(0.65, 0, 0.45, 1) 0.05s forwards;
+}
+
+.check-draw path {
+  animation: check-stroke 0.32s cubic-bezier(0.65, 0, 0.45, 1) 0.5s forwards;
+}
+
+.check-draw {
+  animation: check-pop 0.4s ease-out 0.78s;
+}
+
+@keyframes check-stroke {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes check-pop {
+  50% {
+    transform: scale(1.12);
+  }
+}
+
 /* Primary buttons sink a little when pressed */
 button[class*="bg-brand-600"] {
   transition: transform 0.1s ease, background-color 0.15s ease, opacity 0.15s ease;

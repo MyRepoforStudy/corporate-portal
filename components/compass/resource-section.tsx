@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { ExternalLink } from "lucide-react";
 import type { ResourceLink } from "@prisma/client";
 
@@ -19,9 +20,11 @@ export function ResourceSection({
         <p className="text-sm text-gray-500">{emptyText}</p>
       ) : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {resources.map((resource) => (
+          {resources.map((resource, index) => (
             <a
               key={resource.id}
+              data-appear=""
+              style={{ "--reveal-i": index } as CSSProperties}
               href={resource.url}
               target="_blank"
               rel="noopener noreferrer"

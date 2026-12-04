@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Download, ExternalLink, Eye, FileText, GraduationCap, Link2, Search, SearchX } from "lucide-react";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { formatFileSize } from "@/lib/i18n/format";
@@ -8,6 +8,8 @@ import { fileExtension, linkHost } from "@/lib/training";
 import { RichText } from "@/components/about/rich-text";
 import { EmptyState } from "@/components/ui/empty-state";
 import { materialIcon } from "@/components/training/material-icon";
+import { AppearScope } from "@/components/ui/appear-scope";
+import { ExpandableBlock } from "@/components/ui/expandable-block";
 
 export interface LibraryMaterial {
   id: string;
@@ -33,44 +35,101 @@ type Dict = Dictionary["training"];
 
 const COLLAPSED_PX = 200;
 
-/** A long text shows its beginning and "Показать полностью"; a short one is shown whole. */
-function CollapsibleText({ text, dict }: { text: string; dict: Dict }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [overflows, setOverflows] = useState(false);
+/** The part of a title the search found, marked ("Отчёт о **работе**"). */
+function Highlight({ text, query }: { text: string; query: string }): ReactNode {
+  if (!query) return text;
+  const lower = text.toLocaleLowerCase();
+  // A letter whose lower case is longer (rare) would shift the positions: then nothing is marked.
+  if (lower.length !== text.length) return text;
+  const parts: ReactNode[] = [];
+  let from = 0;
+  for (let at = lower.indexOf(query); at !== -1; at = lower.indexOf(query, from)) {
+    if (at > from) parts.push(text.slice(from, at));
+    parts.push(
+      <mark key={at} className="rounded-[3px] bg-amber-200/80 px-px text-inherit dark:bg-amber-400/30">
+        {text.slice(at, at + query.length)}
+      </mark>
+    );
+    from = at + query.length;
+  }
+  if (from === 0) return text;
+  if (from < text.length) parts.push(text.slice(from));
+  return parts;
+}
+
+interface Chip {
+  id: string | null;
+  label: string;
+  count?: number;
+}
+
+/**
+ * The section filter: the red highlight slides from the old chip to the new one. Until it has been measured (the
+ * page has just arrived) the chosen chip paints itself red, so it is never without it.
+ */
+function SectionChips({
+  chips,
+  active,
+  onPick,
+}: {
+  chips: Chip[];
+  active: string | null;
+  onPick: (id: string | null) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [glide, setGlide] = useState(false);
 
   useLayoutEffect(() => {
-    const el = ref.current;
+    const el = box.current;
     if (!el) return;
-    const check = () => setOverflows(el.scrollHeight > COLLAPSED_PX + 8);
-    check();
-    const observer = new ResizeObserver(check);
+    const measure = () => {
+      const chip = el.querySelector<HTMLElement>('[aria-pressed="true"]');
+      setPill(chip ? { x: chip.offsetLeft, y: chip.offsetTop, w: chip.offsetWidth, h: chip.offsetHeight } : null);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [text]);
+  }, [active]);
+
+  // The first placement is not animated; every move after it is.
+  useLayoutEffect(() => {
+    if (!pill || glide) return;
+    const frame = requestAnimationFrame(() => setGlide(true));
+    return () => cancelAnimationFrame(frame);
+  }, [pill, glide]);
 
   return (
-    <div>
-      <div
-        ref={ref}
-        className="relative overflow-hidden"
-        style={{ maxHeight: expanded || !overflows ? undefined : COLLAPSED_PX }}
-      >
-        <RichText text={text} />
-        {overflows && !expanded && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-white to-transparent" />
-        )}
-      </div>
-      {overflows && (
-        <button
-          type="button"
-          onClick={() => setExpanded((value) => !value)}
-          aria-expanded={expanded}
-          className="mt-2 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300"
-        >
-          {expanded ? dict.showLess : dict.showMore}
-        </button>
+    <div ref={box} className="relative flex flex-wrap gap-1.5">
+      {pill && (
+        <span
+          aria-hidden="true"
+          className={`absolute left-0 top-0 rounded-full bg-brand-600 shadow-sm ${
+            glide ? "transition-[transform,width,height] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]" : ""
+          }`}
+          style={{ width: pill.w, height: pill.h, transform: `translate(${pill.x}px, ${pill.y}px)` }}
+        />
       )}
+      {chips.map((chip) => {
+        const isActive = chip.id === active;
+        return (
+          <button
+            key={chip.id ?? "all"}
+            type="button"
+            onClick={() => onPick(chip.id)}
+            aria-pressed={isActive}
+            className={`relative rounded-full border px-3 py-1 text-sm font-medium transition-colors duration-300 ${
+              isActive
+                ? `border-transparent text-white ${pill ? "" : "bg-brand-600"}`
+                : "border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-100"
+            }`}
+          >
+            {chip.label}
+            {chip.count !== undefined && <span className="ml-1.5 opacity-70">{chip.count}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -80,14 +139,34 @@ const primaryButton =
 const secondaryButton =
   "inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3.5 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50";
 
-function MaterialCard({ material, locale, dict }: { material: LibraryMaterial; locale: Locale; dict: Dict }) {
+function MaterialCard({
+  material,
+  query,
+  index,
+  locale,
+  dict,
+}: {
+  material: LibraryMaterial;
+  /** The search, in lower case: found words are marked in the title and the file name. */
+  query: string;
+  /** Turn in which the card rises on the first screen. */
+  index: number;
+  locale: Locale;
+  dict: Dict;
+}) {
   const Icon = materialIcon(material);
   const { fileUrl, fileName, linkUrl } = material;
   // A PDF opens in the browser; Word, Excel and PowerPoint files can only be downloaded.
   const isPdf = fileName ? fileExtension(fileName) === "pdf" : false;
 
   return (
-    <article id={`material-${material.id}`} className="scroll-mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+    <article
+      id={`material-${material.id}`}
+      data-appear=""
+      data-flip={`m-${material.id}`}
+      style={{ "--reveal-i": index } as CSSProperties}
+      className="scroll-mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+    >
       <div className="flex items-start gap-4">
         <span
           aria-hidden="true"
@@ -97,9 +176,11 @@ function MaterialCard({ material, locale, dict }: { material: LibraryMaterial; l
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="text-[15px] font-semibold text-gray-900">{material.title}</h3>
+            <h3 className="text-[15px] font-semibold text-gray-900">
+              <Highlight text={material.title} query={query} />
+            </h3>
             {material.isNew && (
-              <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-medium text-white shadow-sm">
+              <span className="badge-shine rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-medium text-white shadow-sm">
                 {dict.newBadge}
               </span>
             )}
@@ -110,7 +191,7 @@ function MaterialCard({ material, locale, dict }: { material: LibraryMaterial; l
                 <span className="inline-flex min-w-0 max-w-full items-center gap-1">
                   <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate" title={fileName}>
-                    {fileName}
+                    <Highlight text={fileName} query={query} />
                   </span>
                   {material.fileSize !== null && (
                     <span className="shrink-0">· {formatFileSize(material.fileSize, locale)}</span>
@@ -130,7 +211,9 @@ function MaterialCard({ material, locale, dict }: { material: LibraryMaterial; l
 
       {material.content && (
         <div className="mt-4">
-          <CollapsibleText text={material.content} dict={dict} />
+          <ExpandableBlock collapsedHeight={COLLAPSED_PX} moreLabel={dict.showMore} lessLabel={dict.showLess}>
+            <RichText text={material.content} />
+          </ExpandableBlock>
         </div>
       )}
 
@@ -184,27 +267,68 @@ export function TrainingLibrary({
 }) {
   const [query, setQuery] = useState("");
   const [sectionId, setSectionId] = useState<string | null>(null);
+  const q = query.trim().toLocaleLowerCase();
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase();
-    return sections
-      .filter((section) => sectionId === null || section.id === sectionId)
-      .map((section) =>
-        // A search that hits the name of a section shows all of it.
-        !q || section.title.toLocaleLowerCase().includes(q)
-          ? section
-          : { ...section, materials: section.materials.filter((material) => matches(material, q)) }
-      )
-      .filter((section) => section.materials.length > 0);
-  }, [sections, query, sectionId]);
+  const visible = useMemo(
+    () =>
+      sections
+        .filter((section) => sectionId === null || section.id === sectionId)
+        .map((section) =>
+          // A search that hits the name of a section shows all of it.
+          !q || section.title.toLocaleLowerCase().includes(q)
+            ? section
+            : { ...section, materials: section.materials.filter((material) => matches(material, q)) }
+        )
+        .filter((section) => section.materials.length > 0),
+    [sections, q, sectionId]
+  );
 
-  const chip = (active: boolean) =>
-    `rounded-full px-3 py-1 text-sm font-medium transition ${
-      active ? "bg-brand-600 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-    }`;
+  // A filter or a search rearranges the list smoothly: the cards that stay glide from where they were to where they
+  // are now (FLIP); new ones rise into place (AppearScope), the ones that go simply leave.
+  const list = useRef<HTMLDivElement>(null);
+  const before = useRef<Map<string, DOMRect> | null>(null);
+
+  function change(apply: () => void) {
+    const root = list.current;
+    if (root && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const rects = new Map<string, DOMRect>();
+      root.querySelectorAll<HTMLElement>("[data-flip]").forEach((el) => {
+        rects.set(el.dataset.flip!, el.getBoundingClientRect());
+      });
+      before.current = rects;
+    }
+    apply();
+  }
+
+  useLayoutEffect(() => {
+    const rects = before.current;
+    before.current = null;
+    const root = list.current;
+    if (!rects || !root) return;
+    root.querySelectorAll<HTMLElement>("[data-flip]").forEach((el) => {
+      const old = rects.get(el.dataset.flip!);
+      if (!old) return;
+      const now = el.getBoundingClientRect();
+      const dx = old.left - now.left;
+      const dy = old.top - now.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+        duration: 420,
+        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      });
+    });
+  }, [visible]);
+
+  const chips: Chip[] = [
+    { id: null, label: dict.allSections },
+    ...sections.map((section) => ({ id: section.id, label: section.title, count: section.materials.length })),
+  ];
+
+  // The turn of each card on the first screen: one after another down the page.
+  let turn = 0;
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <AppearScope className="max-w-4xl space-y-6">
       {/* The subtitle wraps (a long Kazakh one too) rather than pushing the search under it. */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-[16rem] flex-1">
@@ -220,7 +344,10 @@ export function TrainingLibrary({
             <input
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                change(() => setQuery(value));
+              }}
               placeholder={dict.searchPlaceholder}
               aria-label={dict.searchPlaceholder}
               className="w-full rounded-md border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
@@ -230,28 +357,7 @@ export function TrainingLibrary({
       </div>
 
       {sections.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSectionId(null)}
-            aria-pressed={sectionId === null}
-            className={chip(sectionId === null)}
-          >
-            {dict.allSections}
-          </button>
-          {sections.map((section) => (
-            <button
-              key={section.id}
-              type="button"
-              onClick={() => setSectionId(section.id)}
-              aria-pressed={sectionId === section.id}
-              className={chip(sectionId === section.id)}
-            >
-              {section.title}{" "}
-              <span className="ml-0.5 opacity-70">{section.materials.length}</span>
-            </button>
-          ))}
-        </div>
+        <SectionChips chips={chips} active={sectionId} onPick={(id) => change(() => setSectionId(id))} />
       )}
 
       {sections.length === 0 ? (
@@ -259,26 +365,35 @@ export function TrainingLibrary({
           <EmptyState icon={GraduationCap} text={dict.empty} />
         </div>
       ) : visible.length === 0 ? (
-        <div className="rounded-lg border border-gray-200 bg-white">
+        <div className="fade-in rounded-lg border border-gray-200 bg-white">
           <EmptyState icon={SearchX} text={dict.noResults} />
         </div>
       ) : (
-        visible.map((section) => (
-          <section key={section.id} aria-labelledby={`training-section-${section.id}`} className="space-y-3">
-            <div>
-              <h2 id={`training-section-${section.id}`} className="text-base font-semibold text-gray-900">
-                {section.title}
-              </h2>
-              {section.description && <p className="text-sm text-gray-500">{section.description}</p>}
-            </div>
-            <div className="space-y-3">
-              {section.materials.map((material) => (
-                <MaterialCard key={material.id} material={material} locale={locale} dict={dict} />
-              ))}
-            </div>
-          </section>
-        ))
+        <div ref={list} className="space-y-6">
+          {visible.map((section) => (
+            <section key={section.id} aria-labelledby={`training-section-${section.id}`} className="space-y-3">
+              <div data-appear="" data-flip={`s-${section.id}`} style={{ "--reveal-i": turn } as CSSProperties}>
+                <h2 id={`training-section-${section.id}`} className="text-base font-semibold text-gray-900">
+                  <Highlight text={section.title} query={q} />
+                </h2>
+                {section.description && <p className="text-sm text-gray-500">{section.description}</p>}
+              </div>
+              <div className="space-y-3">
+                {section.materials.map((material) => (
+                  <MaterialCard
+                    key={material.id}
+                    material={material}
+                    query={q}
+                    index={turn++}
+                    locale={locale}
+                    dict={dict}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
       )}
-    </div>
+    </AppearScope>
   );
 }

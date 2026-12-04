@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Mail, Phone } from "lucide-react";
 import type { Employee, Position } from "@prisma/client";
 import { telHref } from "@/lib/compass-help-types";
@@ -14,14 +15,18 @@ export interface HelpContact {
   fallbackText?: string;
 }
 
-function HelpCard({ contact, contactLabel }: { contact: HelpContact; contactLabel: string }) {
+function HelpCard({ contact, contactLabel, index }: { contact: HelpContact; contactLabel: string; index: number }) {
   const email = contact.email ?? contact.employee?.email ?? null;
   const phone = contact.phone ?? contact.employee?.phone ?? null;
   const phoneLink = phone ? telHref(phone) : null;
   const isEmpty = !contact.employee && !contact.text && !email && !phone;
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4">
+    <div
+      data-appear=""
+      style={{ "--reveal-i": index } as CSSProperties}
+      className="rounded-lg border border-gray-200 bg-white p-4"
+    >
       <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{contact.label}</p>
       {contact.employee && (
         <>
@@ -80,7 +85,7 @@ export function HelpSection({
       <p className="mb-3 text-sm text-gray-500">{subtitle}</p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {contacts.map((contact, index) => (
-          <HelpCard key={`${index}-${contact.label}`} contact={contact} contactLabel={contactLabel} />
+          <HelpCard key={`${index}-${contact.label}`} contact={contact} contactLabel={contactLabel} index={index} />
         ))}
       </div>
     </div>

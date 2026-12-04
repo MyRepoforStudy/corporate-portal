@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Users } from "lucide-react";
 import type { EmployeeWithPosition } from "@/lib/org-tree";
 import type { Dictionary, Locale } from "@/lib/i18n";
@@ -24,8 +25,10 @@ export function TeamSection({
         <EmptyState icon={Users} text={emptyText} />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {colleagues.map((colleague) => (
-            <EmployeeCard key={colleague.id} employee={colleague} locale={locale} dict={dict} />
+          {colleagues.map((colleague, index) => (
+            <div key={colleague.id} data-appear="" style={{ "--reveal-i": index } as CSSProperties}>
+              <EmployeeCard employee={colleague} locale={locale} dict={dict} />
+            </div>
           ))}
         </div>
       )}

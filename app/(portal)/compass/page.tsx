@@ -8,6 +8,9 @@ import { TipsGrid } from "@/components/compass/tips-grid";
 import { ResourceSection } from "@/components/compass/resource-section";
 import { HelpSection, type HelpContact } from "@/components/compass/help-section";
 import { FaqSection } from "@/components/compass/faq-section";
+import { CompassRoute, type RouteStop } from "@/components/compass/compass-route";
+import { AppearScope } from "@/components/ui/appear-scope";
+import { daysSince } from "@/lib/tenure";
 import { getCompassHelp, legacyHelpDepartments } from "@/lib/compass-help-db";
 import { findManager } from "@/lib/compass-manager";
 
@@ -77,56 +80,91 @@ export default async function CompassPage() {
     ];
   }
 
+  // «Маршрут новичка»: the blocks of the page as stops on the line beside it (wide screens).
+  const routeStops: RouteStop[] = [
+    { id: "compass-start", label: dict.compass.routeStart },
+    { id: "compass-team", label: dict.compass.teamTitle },
+    { id: "compass-tips", label: dict.compass.tipsTitle },
+    { id: "compass-resources", label: dict.compass.resourcesTitle },
+    ...(helpContacts.length > 0 ? [{ id: "compass-help", label: dict.compass.helpTitle }] : []),
+    { id: "compass-faq", label: dict.compass.faqTitle },
+  ];
+
   return (
-    <div className="max-w-4xl space-y-6">
-      {employee ? (
-        <WelcomeHero
-          fullName={employee.fullName}
-          positionTitle={employee.position.title}
-          departmentName={employee.department.name}
-          hireDate={employee.hireDate}
-          photoUrl={employee.photoUrl}
-          locale={locale}
-          title={dict.compass.title}
-          subtitle={dict.compass.subtitle}
-          hireDateLabel={dict.compass.hireDateLabel}
-          openPhotoLabel={dict.common.openPhoto}
-          closePhotoLabel={dict.common.close}
-        />
-      ) : (
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
-          <h1 className="text-lg font-semibold text-gray-900">{dict.compass.title.replace("{name}", user.displayName)}</h1>
-          <p className="mt-2 text-sm text-gray-500">{dict.compass.notLinked}</p>
+    <div className="flex items-start gap-8">
+      <CompassRoute title={dict.compass.routeTitle} stops={routeStops} />
+
+      <AppearScope className="min-w-0 max-w-4xl flex-1 space-y-6">
+        <div id="compass-start" className="scroll-mt-6">
+          {employee ? (
+            <WelcomeHero
+              fullName={employee.fullName}
+              positionTitle={employee.position.title}
+              departmentName={employee.department.name}
+              hireDate={employee.hireDate}
+              daysInBank={employee.hireDate ? daysSince(employee.hireDate) : null}
+              photoUrl={employee.photoUrl}
+              locale={locale}
+              title={dict.compass.title}
+              subtitle={dict.compass.subtitle}
+              hireDateLabel={dict.compass.hireDateLabel}
+              daysInBankForms={dict.compass.daysInBank}
+              firstDayText={dict.compass.firstDay}
+              openPhotoLabel={dict.common.openPhoto}
+              closePhotoLabel={dict.common.close}
+            />
+          ) : (
+            <div className="rounded-lg border border-gray-200 bg-white p-5">
+              <h1 className="text-lg font-semibold text-gray-900">
+                {dict.compass.title.replace("{name}", user.displayName)}
+              </h1>
+              <p className="mt-2 text-sm text-gray-500">{dict.compass.notLinked}</p>
+            </div>
+          )}
         </div>
-      )}
 
-      <TeamSection
-        colleagues={colleagues}
-        locale={locale}
-        dict={dict.orgStructure.employeeModal}
-        title={dict.compass.teamTitle}
-        emptyText={dict.compass.teamEmpty}
-      />
+        <div id="compass-team" className="scroll-mt-6">
+          <TeamSection
+            colleagues={colleagues}
+            locale={locale}
+            dict={dict.orgStructure.employeeModal}
+            title={dict.compass.teamTitle}
+            emptyText={dict.compass.teamEmpty}
+          />
+        </div>
 
-      <TipsGrid tips={tips} title={dict.compass.tipsTitle} emptyText={dict.compass.tipsEmpty} />
+        <div id="compass-tips" className="scroll-mt-6">
+          <TipsGrid tips={tips} title={dict.compass.tipsTitle} emptyText={dict.compass.tipsEmpty} />
+        </div>
 
-      <ResourceSection
-        resources={resourceLinks}
-        title={dict.compass.resourcesTitle}
-        emptyText={dict.compass.resourcesEmpty}
-        openLabel={dict.compass.openButton}
-      />
+        <div id="compass-resources" className="scroll-mt-6">
+          <ResourceSection
+            resources={resourceLinks}
+            title={dict.compass.resourcesTitle}
+            emptyText={dict.compass.resourcesEmpty}
+            openLabel={dict.compass.openButton}
+          />
+        </div>
 
-      {helpContacts.length > 0 && (
-        <HelpSection
-          contacts={helpContacts}
-          title={dict.compass.helpTitle}
-          subtitle={dict.compass.helpSubtitle}
-          contactLabel={dict.compass.contactButton}
-        />
-      )}
+        {helpContacts.length > 0 && (
+          <div id="compass-help" className="scroll-mt-6">
+            <HelpSection
+              contacts={helpContacts}
+              title={dict.compass.helpTitle}
+              subtitle={dict.compass.helpSubtitle}
+              contactLabel={dict.compass.contactButton}
+            />
+          </div>
+        )}
 
-      <FaqSection items={faqItems} title={dict.compass.faqTitle} emptyText={dict.compass.faqEmpty} />
+        <div id="compass-faq" className="scroll-mt-6">
+          <FaqSection
+            items={faqItems.map(({ id, question, answer }) => ({ id, question, answer }))}
+            title={dict.compass.faqTitle}
+            emptyText={dict.compass.faqEmpty}
+          />
+        </div>
+      </AppearScope>
     </div>
   );
 }

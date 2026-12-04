@@ -17,6 +17,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import type { CSSProperties } from "react";
 import type { VacancyInfo, VacancyInfoIcon } from "@/lib/vacancy-info-types";
 
 export const VACANCY_INFO_ICON_COMPONENTS: Record<VacancyInfoIcon, LucideIcon> = {
@@ -56,9 +57,11 @@ const titleText = (title: string) => title.replace(/[:：]\s*$/, "");
 /**
  * «Работа в БНК» on the vacancies page: the intro and the groups of conditions (Admin -> Вакансии), laid out like
  * the bank's vacancy poster: group titles as red labels, a red icon and "Офис: г. Алматы..." per line.
- * Also the preview in the admin form, so both look the same.
+ * Also the preview in the admin form, so both look the same. The labels and lines rise in turn (data-appear).
  */
 export function VacancyInfoCard({ info, title }: { info: VacancyInfo; title: string }) {
+  let turn = 0;
+  const appear = () => ({ "data-appear": "", style: { "--reveal-i": turn++ } as CSSProperties });
   return (
     <aside
       aria-labelledby="vacancy-info-title"
@@ -73,14 +76,14 @@ export function VacancyInfoCard({ info, title }: { info: VacancyInfo; title: str
       <div className="space-y-5 px-5 py-4">
         {info.groups.map((group, index) => (
           <section key={index}>
-            <h3 className="inline-block rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-white">
+            <h3 {...appear()} className="inline-block rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-white">
               {group.title}
             </h3>
             <ul className="mt-3 space-y-2.5">
               {group.items.map((item, itemIndex) => {
                 const Icon = VACANCY_INFO_ICON_COMPONENTS[item.icon] ?? Star;
                 return (
-                  <li key={itemIndex} className="flex gap-2.5 text-sm">
+                  <li key={itemIndex} {...appear()} className="flex gap-2.5 text-sm">
                     <Icon
                       className="mt-0.5 h-[18px] w-[18px] shrink-0 text-brand-600 dark:text-brand-400"
                       strokeWidth={2}

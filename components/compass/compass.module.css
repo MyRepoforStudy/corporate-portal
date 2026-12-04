@@ -1,0 +1,261 @@
+/* «Компас новичка»: the welcome card (the Almaty mountains, a compass whose needle swings and settles) and the route
+   beside the page. Only transform / opacity / stroke move; reduced motion is handled by the blanket rule in
+   app/globals.css (every animation ends at once, in its final state). */
+
+/* --- the welcome card ------------------------------------------------------------------------------------------- */
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgb(var(--c-white)) 35%, #fff4f4 100%);
+}
+
+:global(.dark) .hero {
+  background: linear-gradient(180deg, rgb(var(--c-white)) 35%, rgb(216 0 16 / 0.08) 100%);
+}
+
+.heroArt {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 70%;
+  pointer-events: none;
+}
+
+.mtn {
+  position: absolute;
+  bottom: -20px;
+  left: -4%;
+  width: 108%;
+  animation: mtn-rise 1.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.mtnFar {
+  height: calc(100% + 20px);
+}
+
+.mtnMid {
+  height: calc(62% + 20px);
+  animation-delay: 0.12s;
+}
+
+.mtnNear {
+  height: calc(34% + 20px);
+  animation-delay: 0.24s;
+}
+
+/* the same colours as the mountains of the portal background (app/globals.css), a little fainter behind text */
+.mtnFar .ridge {
+  fill: rgb(var(--mtn-rgb) / calc(0.12 * var(--bg-k, 1)));
+}
+
+.mtnMid .ridge {
+  fill: rgb(var(--mtn-rgb) / calc(0.18 * var(--bg-k, 1)));
+}
+
+.mtnNear .ridge {
+  fill: rgb(var(--mtn-rgb) / calc(0.24 * var(--bg-k, 1)));
+}
+
+.caps {
+  fill: rgb(255 255 255 / var(--cap-a));
+}
+
+@keyframes mtn-rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+/* --- the compass ---------------------------------------------------------------------------------------------- */
+
+.emblem {
+  width: 104px;
+  height: 104px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.face {
+  fill: rgb(var(--c-white) / 0.85);
+  stroke: rgb(216 0 16 / 0.12);
+  stroke-width: 6;
+}
+
+.ring {
+  fill: none;
+  stroke: #d80010;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform: rotate(-90deg);
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: stroke-draw 1s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards;
+}
+
+.ticks {
+  stroke: rgb(var(--c-gray-400));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  animation: fade 0.5s ease-out 0.6s backwards;
+}
+
+/* the needle swings in from the wrong side, overshoots, and settles; on hover it trembles a little */
+.needle {
+  transform: rotate(40deg);
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: needle-settle 2s 0.35s backwards;
+}
+
+.wiggle {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+
+.emblem:hover .wiggle {
+  animation: needle-wiggle 0.9s ease-in-out;
+}
+
+.needleNorth {
+  fill: #d80010;
+}
+
+.needleNorthShade {
+  fill: #a80009;
+}
+
+.needleSouth {
+  fill: rgb(var(--c-gray-300));
+}
+
+.needleSouthShade {
+  fill: rgb(var(--c-gray-400));
+}
+
+.hub {
+  fill: rgb(var(--c-white));
+  stroke: #d80010;
+  stroke-width: 2;
+}
+
+@keyframes stroke-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes needle-settle {
+  0% {
+    transform: rotate(-150deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+  }
+  34% {
+    transform: rotate(78deg);
+    animation-timing-function: ease-in-out;
+  }
+  54% {
+    transform: rotate(16deg);
+    animation-timing-function: ease-in-out;
+  }
+  71% {
+    transform: rotate(53deg);
+    animation-timing-function: ease-in-out;
+  }
+  86% {
+    transform: rotate(35deg);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: rotate(40deg);
+  }
+}
+
+@keyframes needle-wiggle {
+  20% {
+    transform: rotate(14deg);
+  }
+  40% {
+    transform: rotate(-10deg);
+  }
+  60% {
+    transform: rotate(6deg);
+  }
+  80% {
+    transform: rotate(-3deg);
+  }
+}
+
+/* --- the route beside the page -------------------------------------------------------------------------------- */
+
+.track {
+  position: absolute;
+  left: 7px;
+  width: 2px;
+  border-radius: 1px;
+  background: rgb(var(--c-gray-200));
+  transform-origin: top;
+  animation: track-draw 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 1px;
+  background: #d80010;
+  transform-origin: top;
+  transform: scaleY(var(--p, 0));
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.dot {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border: 2px solid rgb(var(--c-gray-300));
+  border-radius: 9999px;
+  background: rgb(var(--c-white));
+  transition: border-color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease;
+  animation: dot-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation-delay: calc(0.2s + var(--i, 0) * 0.1s);
+}
+
+.dot[data-state="done"] {
+  border-color: #d80010;
+  background: #d80010;
+}
+
+.dot[data-state="here"] {
+  border-color: #d80010;
+  box-shadow: 0 0 0 4px rgb(216 0 16 / 0.16);
+}
+
+.stop:hover .dot {
+  transform: scale(1.15);
+}
+
+@keyframes track-draw {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes dot-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
