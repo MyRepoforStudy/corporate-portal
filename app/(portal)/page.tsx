@@ -14,6 +14,8 @@ import { getUpcomingBirthdays } from "@/lib/birthdays";
 import { getNewHireWindow } from "@/lib/new-hires";
 import { getAppointmentWindow } from "@/lib/appointments";
 import { hasBookingAccess } from "@/lib/booking-access";
+import { getAppearance } from "@/lib/appearance-db";
+import { newYearGreeting } from "@/lib/appearance";
 import { getLocale, getDictionary } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -104,13 +106,22 @@ export default async function HomePage({ searchParams }: { searchParams: { tab?:
   const upcomingBirthdays = getUpcomingBirthdays(employeesWithBirthdays);
   const employee = currentUser?.employee ?? null;
   const canBook = hasBookingAccess({ role: session!.user.role, canBookRooms: currentUser?.canBookRooms });
+  // The New Year greeting on the banner, within the period set in Admin -> Оформление.
+  const newYear = newYearGreeting(await getAppearance());
+  const greeting = newYear ? dict.home.newYear[newYear.kind].replace("{year}", String(newYear.year)) : null;
 
   return (
     <div className="space-y-6">
       <AutoRefresh />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <Reveal index={0} className="h-full">
-          <HeroBanner displayName={session!.user.name ?? ""} locale={locale} dict={dict.home} canBook={canBook} />
+          <HeroBanner
+            displayName={session!.user.name ?? ""}
+            locale={locale}
+            dict={dict.home}
+            canBook={canBook}
+            greeting={greeting}
+          />
         </Reveal>
         {employee && (
           <Reveal index={1} className="h-full">

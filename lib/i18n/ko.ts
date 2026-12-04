@@ -45,6 +45,10 @@ export const ko: Dictionary = {
     noNews: "등록된 소식이 없습니다.",
     newBadge: "신규",
     upcoming: "다가오는 일정",
+    newYear: {
+      upcoming: "다가오는 {year}년 새해를 미리 축하합니다!",
+      happy: "{year}년 새해 복 많이 받으세요!",
+    },
     birthdays: {
       empty: "이번 주 생일인 직원이 없습니다.",
       congratulate: "축하하기",

@@ -1,13 +1,18 @@
 import type { CSSProperties } from "react";
-import type { Appearance } from "@/lib/appearance";
+import type { PortalLayers } from "@/lib/appearance";
 
-// The decoration of the portal that Admin -> Оформление switches: a soft glow, the Almaty mountains and snow.
+// The decoration of the portal that Admin -> Оформление switches: a soft glow, the Almaty mountains, the Kok-Tobe
+// TV tower, snow, and from the New Year set the spruces and the lights of the tower (the garland and the ornaments
+// hang from the header: components/layout/new-year-hang.tsx).
 // Pure markup (no state, no scripts); the look and the motion are in globals.css ("Portal background").
 // Two layers that never take a click:
-//   - back: glow + mountains, behind the page (above the white canvas, below the cards);
+//   - back: glow, mountains, tower, spruces - behind the page (above the white canvas, below the cards);
 //   - snow: falls over the page, under menus, dialogs and toasts.
 // `contained` fits the layers into a parent that is `relative overflow-hidden` (the preview in the admin)
 // instead of the whole window.
+
+/** The colors of every string of lights: brand red, gold, green, warm white, blue. */
+export const LIGHT_COLORS = ["#d80010", "#f2b632", "#2f9e5b", "#fff1bf", "#3b82c4"] as const;
 
 // --- snow ---------------------------------------------------------------------------
 
@@ -117,21 +122,157 @@ function Mountain({ layer, children }: { layer: "far" | "mid" | "near"; children
   );
 }
 
-export function PortalBackground({ appearance, contained = false }: { appearance: Appearance; contained?: boolean }) {
+// --- the Kok-Tobe TV tower ----------------------------------------------------------------------
+// Drawn after a photo, in a 160 x 420 box: base at y 368, tip at y 20 (348 units). A slender tube on a wider
+// base, a broad ring platform at 46% of the height, a drum at 65%, then the red-and-white antenna (the top third).
+// Stands on its hill; it does not move, only the red beacon on the tip blinks.
+
+/** Red bands of the antenna, bottom-wide: [y, width]. */
+const ANTENNA_STRIPES: [number, number][] = Array.from({ length: 8 }, (_, i) => {
+  const y = 22 + i * 13.2;
+  return [y, round(1.1 + 1.2 * ((y - 20) / 112))];
+});
+
+/** New Year lights on the tower: [x, y] on the rims of the platform and the drum and along the shaft. */
+const TOWER_LIGHTS: [number, number][] = [
+  [68.5, 202], [74, 202], [80, 202], [86, 202], [91.5, 202],
+  [72, 133.2], [77.3, 133.2], [82.7, 133.2], [88, 133.2],
+  [74.6, 228], [85.4, 244], [74.4, 270], [85.6, 290], [74.2, 312], [85.8, 330],
+  [75.2, 160], [84.8, 182],
+];
+
+function KokTobeTower({ lights }: { lights: boolean }) {
+  return (
+    <svg className="kt" viewBox="0 0 160 420" focusable="false">
+      <path className="kt-hill" d="M0 420 L0 388 C28 374 54 366 80 366 C106 366 132 374 160 388 L160 420 Z" />
+      <g className="kt-body">
+        {/* base, collar, lower shaft and its band */}
+        <rect x="71.3" y="341.9" width="17.4" height="26.6" rx="1.2" />
+        <rect x="72" y="338.4" width="16" height="3.6" />
+        <rect x="74.8" y="213.5" width="10.4" height="125.5" />
+        <rect x="74.1" y="254.2" width="11.8" height="3.5" />
+        {/* the broad ring platform */}
+        <path d="M73 214.2 L67.3 207.5 L67.3 202.9 L92.7 202.9 L92.7 207.5 L87 214.2 Z" />
+        <rect x="66.6" y="200.8" width="26.8" height="2.2" />
+        {/* upper shaft, its ring, the drum */}
+        <rect x="75.5" y="148" width="9" height="53.5" />
+        <rect x="73.75" y="170.1" width="12.5" height="2.6" />
+        <path d="M76.5 148.4 L70.6 143.6 L70.6 134.2 L89.4 134.2 L89.4 143.6 L83.5 148.4 Z" />
+        <rect x="70.2" y="132.1" width="19.6" height="2.2" />
+        {/* antenna with its small platforms */}
+        <path d="M78.8 132.1 L79.5 20 L80.5 20 L81.2 132.1 Z" />
+        <rect x="77.5" y="100.4" width="5" height="1.4" />
+        <rect x="77.75" y="72.9" width="4.5" height="1.4" />
+        <rect x="78" y="43.7" width="4" height="1.4" />
+      </g>
+      <rect className="kt-band" x="68" y="204.4" width="24" height="1.8" />
+      <rect className="kt-band" x="71.2" y="138" width="17.6" height="2" />
+      <g className="kt-stripe">
+        {ANTENNA_STRIPES.map(([y, width]) => (
+          <rect key={y} x={round(80 - width / 2)} y={round(y)} width={width} height="6.6" />
+        ))}
+      </g>
+      {lights &&
+        TOWER_LIGHTS.map(([x, y], i) => (
+          <circle
+            key={`${x}-${y}`}
+            className="ny-light"
+            cx={x}
+            cy={y}
+            r="1.7"
+            style={{ "--c": LIGHT_COLORS[i % LIGHT_COLORS.length], "--d": `${-((i * 0.53) % 1.8)}s` } as CSSProperties}
+          />
+        ))}
+      <circle className="kt-beacon" cx="80" cy="19" r="2.2" />
+    </svg>
+  );
+}
+
+// --- spruces (New Year) -----------------------------------------------------------------------------
+// One snowy spruce in a 60 x 100 box, four tiers; the trees differ only in size, place and the order of the lights.
+
+const SPRUCE_TIERS = [0, 1, 2, 3].map((k) => {
+  const top = 6 + k * 19;
+  const bottom = top + 32;
+  const half = 9 + 6.5 * k;
+  return { top, bottom, half };
+});
+
+const SPRUCE_NEEDLES = SPRUCE_TIERS.map(({ top, bottom, half }) => `M30 ${top} L${30 - half} ${bottom} L${30 + half} ${bottom} Z`).join(" ");
+
+const SPRUCE_SNOW =
+  SPRUCE_TIERS.map(
+    ({ bottom, half }) =>
+      `M${30 - half} ${bottom} Q${round(30 - half / 2)} ${bottom - 4.5} 30 ${bottom - 2.5} Q${round(30 + half / 2)} ${bottom - 4.5} ${30 + half} ${bottom} Z`
+  ).join(" ") + " M30 6 L26.4 12.5 L33.6 12.5 Z";
+
+/** Lights on a spruce: two per lower tier, one near the top. */
+const SPRUCE_LIGHTS: [number, number][] = [
+  [30, 26],
+  ...SPRUCE_TIERS.slice(1).flatMap(({ bottom, half }, k): [number, number][] => [
+    [round(30 - half * (0.42 + 0.08 * k)), bottom - 7],
+    [round(30 + half * (0.38 + 0.1 * k)), bottom - 9],
+  ]),
+];
+
+/** Where the spruces stand: [left in % of the width, size]. Groups at the sides, a few between them. */
+const SPRUCES: [number, number][] = [
+  [1.5, 0.9], [4, 0.7], [10, 0.8], [12.6, 0.6],
+  [24, 0.55], [37, 0.65], [52, 0.5], [66, 0.6],
+  [79, 0.7], [84, 0.9], [87.6, 1.1], [90.8, 0.8], [94, 1], [97.6, 0.75],
+];
+
+function Spruces() {
+  return (
+    <div className="spruces">
+      {SPRUCES.map(([left, size], t) => (
+        <svg
+          key={left}
+          className="spruce"
+          viewBox="0 0 60 100"
+          focusable="false"
+          style={{ left: `${left}%`, "--s": size } as CSSProperties}
+        >
+          <rect className="spruce-trunk" x="27" y="92" width="6" height="8" />
+          <path className="spruce-needles" d={SPRUCE_NEEDLES} />
+          <path className="spruce-snow" d={SPRUCE_SNOW} />
+          {SPRUCE_LIGHTS.map(([x, y], i) => (
+            <circle
+              key={i}
+              className="ny-light"
+              cx={x}
+              cy={y}
+              r="2.1"
+              style={
+                {
+                  "--c": LIGHT_COLORS[(t + i) % LIGHT_COLORS.length],
+                  "--d": `${-(((t * 0.7 + i * 0.45) % 1.8))}s`,
+                } as CSSProperties
+              }
+            />
+          ))}
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+export function PortalBackground({ layers, contained = false }: { layers: PortalLayers; contained?: boolean }) {
   const mode = contained ? " is-contained" : "";
+  const back = layers.glow || layers.mountains || layers.tower || layers.spruces;
 
   return (
     <>
-      {(appearance.glow || appearance.mountains) && (
+      {back && (
         <div aria-hidden="true" className={`portal-bg portal-bg--back${mode}`}>
-          {appearance.glow && (
+          {layers.glow && (
             <>
               <div className="glow-blob glow-blob--red" />
               <div className="glow-blob glow-blob--warm" />
               <div className="glow-blob glow-blob--violet" />
             </>
           )}
-          {appearance.mountains && (
+          {layers.mountains && (
             <>
               <Mountain layer="far">
                 <path className="ridge" d={FAR_PATH} />
@@ -145,9 +286,11 @@ export function PortalBackground({ appearance, contained = false }: { appearance
               </Mountain>
             </>
           )}
+          {layers.tower && <KokTobeTower lights={layers.towerLights} />}
+          {layers.spruces && <Spruces />}
         </div>
       )}
-      {appearance.snow && (
+      {layers.snow && (
         <div aria-hidden="true" className={`portal-bg portal-bg--snow${mode}`}>
           {FLAKES.map((flake, i) => (
             <span

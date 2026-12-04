@@ -49,15 +49,16 @@ const MARKS: { top: string; size: number; rotate: number; delay: number }[] = [
   { top: "82%", size: 60, rotate: -20, delay: 270 },
 ];
 
-export function SideDecoration() {
+/**
+ * `left` / `right`: a margin that holds other decoration (the Kok-Tobe tower on the left, the New Year ornaments
+ * on both sides - Admin -> Оформление) gives up its marks, so the two never overlap.
+ */
+export function SideDecoration({ left = true, right = true }: { left?: boolean; right?: boolean }) {
+  if (!left && !right) return null;
   return (
     <div aria-hidden="true" className="side-decoration pointer-events-none fixed inset-0 -z-10 hidden overflow-hidden min-[1900px]:block">
-      {MARKS.map((mark, i) => (
-        <Mark key={`l-${i}`} side="left" {...mark} />
-      ))}
-      {MARKS.map((mark, i) => (
-        <Mark key={`r-${i}`} side="right" {...mark} />
-      ))}
+      {left && MARKS.map((mark, i) => <Mark key={`l-${i}`} side="left" {...mark} />)}
+      {right && MARKS.map((mark, i) => <Mark key={`r-${i}`} side="right" {...mark} />)}
     </div>
   );
 }

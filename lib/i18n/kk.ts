@@ -45,6 +45,10 @@ export const kk: Dictionary = {
     noNews: "Әзірге жаңалықтар жоқ.",
     newBadge: "Жаңа",
     upcoming: "Жақын арада",
+    newYear: {
+      upcoming: "Келе жатқан Жаңа {year} жылыңызбен!",
+      happy: "Жаңа {year} жылыңызбен!",
+    },
     birthdays: {
       empty: "Осы аптада туған күн жоқ.",
       congratulate: "Құттықтау",

@@ -1,7 +1,7 @@
 const DAY_MS = 86_400_000;
 
 /** Today's calendar date in Almaty as [year, month 1-12, day]. */
-function almatyDate(now: Date): [number, number, number] {
+export function almatyDate(now: Date = new Date()): [number, number, number] {
   const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Almaty" })
     .format(now)
     .split("-")

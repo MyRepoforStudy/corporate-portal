@@ -43,6 +43,11 @@ export const ru = {
     noNews: "Новостей пока нет.",
     newBadge: "Новое",
     upcoming: "Ближайшее",
+    // The New Year greeting on the banner (Admin -> Оформление); {year} is the year being greeted.
+    newYear: {
+      upcoming: "С наступающим Новым {year} годом!",
+      happy: "С Новым {year} годом!",
+    },
     birthdays: {
       empty: "На этой неделе дней рождения нет.",
       congratulate: "Поздравить",
