@@ -365,7 +365,7 @@ model Announcement {
   @@index([order])
 }
 
-// Admin/HR-managed "О нас" tab on the home page (the Welcome Book): chapters
+// Admin/HR-managed "О нас" page (/about, the Welcome Book): chapters
 // (parentId = null) that hold sections (parentId = a chapter). Every text exists in
 // three languages; an empty translation falls back to Russian (lib/about.ts).
 // `key` is a stable slug used by the JSON import/export, so a file with only

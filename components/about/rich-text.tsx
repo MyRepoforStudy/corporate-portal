@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 /**
  * Text of "О нас" in a small Markdown subset - what HR types in the admin and
@@ -14,6 +14,11 @@ import type { ReactNode } from "react";
  * Photos: a photo on a line of its own that opens the text goes to the right of the
  * text, like on the slides of the book; several photos on one line make a row;
  * a photo inside a table cell is a small portrait (a list of people).
+ *
+ * `variant="book"` (the «О нас» page and the preview in the admin): bigger text, and two kinds of tables get
+ * their own look - two columns with a year in every first cell become a timeline, and a table with one photo in
+ * every row becomes cards of people (photo, then the other cells: the first one is the name). The markup carries
+ * data-timeline / data-people attributes: the page animates them (components/about/about-book.module.css).
  */
 
 type Photo = { alt: string; src: string };
@@ -195,11 +200,40 @@ function renderLines(lines: string[]): ReactNode[] {
   return lines.flatMap((line, index) => (index === 0 ? [renderInline(line)] : [<br key={`br${index}`} />, renderInline(line)]));
 }
 
-function renderBlock(block: Block, index: number): ReactNode {
+type TableBlock = Extract<Block, { type: "table" }>;
+
+/** A cell that is only a year or a span of years: "2008", "2008 г.", "2010–2012". */
+const YEAR_CELL = /^\s*(?:19|20)\d{2}(?:\s*[–—-]\s*(?:(?:19|20)\d{2}|\d{2}))?\s*(?:гг?\.?|год|жыл|년)?\s*$/i;
+const PHOTO_CELL = /^\s*!\[([^\]\n]*)\]\(([^)\s]+)\)\s*$/;
+
+/** Two columns, a year in every first cell (the header, if any, is left out): the history of the bank. */
+function asTimeline(block: TableBlock): { date: string; text: string }[] | null {
+  if (block.rows.length < 2 || (block.header && block.header.length !== 2)) return null;
+  if (!block.rows.every((row) => row.length === 2 && YEAR_CELL.test(row[0]) && row[1].trim() !== "")) return null;
+  return block.rows.map((row) => ({ date: row[0].trim(), text: row[1] }));
+}
+
+/** Exactly one photo in every row and some text next to it: a list of people (the header, if any, is left out). */
+function asPeople(block: TableBlock): { photo: Photo; cells: string[] }[] | null {
+  if (block.rows.length < 2) return null;
+  const people: { photo: Photo; cells: string[] }[] = [];
+  for (const row of block.rows) {
+    const photos = row.map((cell) => PHOTO_CELL.exec(cell)).filter((m): m is RegExpExecArray => m !== null);
+    const cells = row.filter((cell) => !PHOTO_CELL.test(cell) && cell.trim() !== "");
+    const src = photos.length === 1 ? safeImageSrc(photos[0][2]) : null;
+    if (!src || cells.length === 0) return null;
+    people.push({ photo: { src, alt: photos[0][1].trim() }, cells });
+  }
+  return people;
+}
+
+const order = (i: number) => ({ "--i": i }) as CSSProperties;
+
+function renderBlock(block: Block, index: number, book: boolean): ReactNode {
   switch (block.type) {
     case "heading":
       return (
-        <h4 key={index} className="pt-1 text-sm font-semibold text-gray-900">
+        <h4 key={index} className={book ? "pt-2 text-base font-semibold text-gray-900" : "pt-1 text-sm font-semibold text-gray-900"}>
           {renderInline(block.text)}
         </h4>
       );
@@ -238,21 +272,60 @@ function renderBlock(block: Block, index: number): ReactNode {
       if (photos.length === 0) return null;
       if (photos.length === 1) {
         return (
-          <figure key={index} className="flex justify-center">
-            <Picture src={photos[0].src} alt={photos[0].alt} className="max-h-80 w-auto max-w-full rounded-lg object-contain" />
+          <figure key={index} data-photo className="flex justify-center">
+            <Picture src={photos[0].src} alt={photos[0].alt} className={`${book ? "max-h-96" : "max-h-80"} w-auto max-w-full rounded-lg object-contain`} />
           </figure>
         );
       }
       const columns = photos.length === 2 ? "grid-cols-2" : photos.length === 3 ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4";
       return (
-        <div key={index} className={`grid gap-2 ${columns}`}>
+        <div key={index} data-photo className={`grid gap-2 ${columns}`}>
           {photos.map((photo, i) => (
             <Picture key={i} src={photo.src} alt={photo.alt} className="aspect-[4/3] w-full rounded-lg object-cover" />
           ))}
         </div>
       );
     }
-    case "table":
+    case "table": {
+      const timeline = book ? asTimeline(block) : null;
+      if (timeline) {
+        return (
+          <ol key={index} data-timeline style={{ "--n": timeline.length } as CSSProperties} className="relative space-y-5 py-1 pl-9">
+            <span aria-hidden="true" className="absolute bottom-3 left-[9px] top-3 w-0.5 overflow-hidden rounded-full bg-gray-200">
+              <span data-timeline-fill className="absolute inset-0 origin-top bg-brand-600" />
+            </span>
+            {timeline.map((item, i) => (
+              <li key={i} data-timeline-item style={order(i)} className="relative">
+                <span
+                  aria-hidden="true"
+                  data-timeline-dot
+                  className="absolute -left-9 top-1 h-[18px] w-[18px] rounded-full border-2 border-brand-600 bg-brand-600 shadow-[0_0_0_5px_rgb(216_0_16/0.12)]"
+                />
+                <div className="text-xs font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">{renderInline(item.date)}</div>
+                <div className="mt-0.5">{renderInline(item.text)}</div>
+              </li>
+            ))}
+          </ol>
+        );
+      }
+      const people = book ? asPeople(block) : null;
+      if (people) {
+        return (
+          <ul key={index} data-people className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3">
+            {people.map((person, i) => (
+              <li key={i} data-person style={order(i)} className="rounded-xl border border-gray-200 bg-white px-3 pb-4 pt-5 text-center">
+                <Picture src={person.photo.src} alt={person.photo.alt} className="mx-auto mb-3 h-24 w-24 rounded-full object-cover object-top" />
+                <div className="text-sm font-semibold leading-snug text-gray-900">{renderInline(person.cells[0])}</div>
+                {person.cells.slice(1).map((cell, c) => (
+                  <div key={c} className="mt-1 text-xs leading-snug text-gray-500">
+                    {renderInline(cell)}
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ul>
+        );
+      }
       return (
         <div key={index} className="overflow-x-auto rounded-md border border-gray-200">
           <table className="w-full text-left text-sm">
@@ -285,28 +358,41 @@ function renderBlock(block: Block, index: number): ReactNode {
           </table>
         </div>
       );
+    }
   }
 }
 
-export function RichText({ text, className = "" }: { text: string; className?: string }) {
+export function RichText({
+  text,
+  className = "",
+  variant = "compact",
+}: {
+  text: string;
+  className?: string;
+  /** "book": the «О нас» page (see the comment at the top). */
+  variant?: "compact" | "book";
+}) {
   const blocks = parseBlocks(text);
   if (blocks.length === 0) return null;
 
-  const textClass = `space-y-3 text-sm leading-relaxed text-gray-700 ${className}`;
+  const book = variant === "book";
+  const textClass = `${book ? "space-y-4 text-[15px] leading-7" : "space-y-3 text-sm leading-relaxed"} text-gray-700 ${className}`;
 
   // A single photo that opens the text goes beside it (on a phone it stays above the text).
   const first = blocks[0];
   const lead = first.type === "images" && first.items.length === 1 ? safeImageSrc(first.items[0].src) : null;
   if (first.type === "images" && lead && blocks.length > 1) {
     return (
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_16rem]">
-        <figure className="sm:col-start-2 sm:row-start-1">
+      <div className={`grid gap-4 ${book ? "sm:grid-cols-[minmax(0,1fr)_18rem] sm:gap-6" : "sm:grid-cols-[minmax(0,1fr)_16rem]"}`}>
+        <figure data-photo className="sm:col-start-2 sm:row-start-1">
           <Picture src={lead} alt={first.items[0].alt} className="max-h-[26rem] w-full rounded-lg object-cover object-top" />
         </figure>
-        <div className={`${textClass} sm:col-start-1 sm:row-start-1`}>{blocks.slice(1).map((block, index) => renderBlock(block, index))}</div>
+        <div className={`${textClass} sm:col-start-1 sm:row-start-1`}>
+          {blocks.slice(1).map((block, index) => renderBlock(block, index, book))}
+        </div>
       </div>
     );
   }
 
-  return <div className={textClass}>{blocks.map((block, index) => renderBlock(block, index))}</div>;
+  return <div className={textClass}>{blocks.map((block, index) => renderBlock(block, index, book))}</div>;
 }

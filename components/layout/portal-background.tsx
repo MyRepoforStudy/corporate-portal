@@ -106,6 +106,9 @@ const FAR_PATH = ridgePath(FAR_RIDGE);
 const FAR_CAPS = snowCaps(FAR_RIDGE, 130);
 const MID_PATH = ridgePath(MID_RIDGE);
 
+/** The same mountains for other pictures (the chapter covers of «О нас»), in the 1440 x 400 box. */
+export const MOUNTAIN_PATHS = { far: FAR_PATH, caps: FAR_CAPS, mid: MID_PATH, near: NEAR_FOOTHILLS } as const;
+
 function Mountain({ layer, children }: { layer: "far" | "mid" | "near"; children: React.ReactNode }) {
   return (
     <svg className={`mtn mtn--${layer}`} viewBox="0 0 1440 400" preserveAspectRatio="none" focusable="false">

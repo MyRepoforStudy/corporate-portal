@@ -143,7 +143,7 @@ export function AboutAdmin() {
             type="button"
             onClick={() => run(update(row.id, { ...payloadOf(row), isPublished: !row.isPublished }))}
             aria-label={row.isPublished ? "Скрыть" : "Опубликовать"}
-            title={row.isPublished ? "Скрыть с главной" : "Показать на главной"}
+            title={row.isPublished ? "Скрыть со страницы «О нас»" : "Показать на странице «О нас»"}
             className="rounded p-1 text-gray-500 hover:bg-gray-100"
           >
             {row.isPublished ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
@@ -172,8 +172,9 @@ export function AboutAdmin() {
         <div>
           <h1 className="text-xl font-semibold text-gray-900">О нас</h1>
           <p className="max-w-2xl text-sm text-gray-500">
-            Вкладка «О нас» на главной (Welcome Book). Главы и разделы на трёх языках: пока для казахского или корейского
-            нет текста, сотрудники видят русский. Скрытое (значок глаза) на главной не показывается.
+            Страница «О нас» в левом меню (Welcome Book): каждая глава — карточка, которая раскрывается в главу. Главы и
+            разделы на трёх языках: пока для казахского или корейского нет текста, сотрудники видят русский. Скрытое
+            (значок глаза) сотрудникам не показывается.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -545,7 +546,11 @@ function AboutEditor({
           </div>
           {preview ? (
             <div className="min-h-[16rem] rounded-md border border-gray-200 p-3">
-              {draft[current.body].trim() ? <RichText text={draft[current.body]} /> : <p className="text-sm italic text-gray-500">Пусто</p>}
+              {draft[current.body].trim() ? (
+                <RichText text={draft[current.body]} variant="book" />
+              ) : (
+                <p className="text-sm italic text-gray-500">Пусто</p>
+              )}
             </div>
           ) : (
             <textarea
@@ -571,13 +576,23 @@ function AboutEditor({
 
 | Колонка 1 | Колонка 2 |
 |---|---|
-| ячейка | ячейка |`}</pre>
+| ячейка | ячейка |
+
+Таблица из двух колонок, где в каждой первой ячейке год
+(2008, 2010–2012), показывается лентой времени:
+| 2008 | Событие |
+| 2015 | Событие |
+
+Таблица, где в каждой строке одно фото, показывается карточками
+людей (первая ячейка после фото — имя):
+| ![](/uploads/...) | Имя | Должность |
+| ![](/uploads/...) | Имя | Должность |`}</pre>
           </details>
         </div>
 
         <label className="flex items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" checked={draft.isPublished} onChange={(e) => setDraft({ ...draft, isPublished: e.target.checked })} />
-          Показывать на главной
+          Показывать на странице «О нас»
         </label>
 
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}

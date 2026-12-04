@@ -1,10 +1,8 @@
+import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NewsList } from "@/components/home/news-list";
-import { HomeTabBar } from "@/components/home/home-tab-bar";
-import { HomeTabPanel } from "@/components/home/home-tab-panel";
-import { AboutPanel } from "@/components/about/about-panel";
 import { HeroBanner } from "@/components/home/hero-banner";
 import { PeopleSections, hasPeopleSections } from "@/components/home/people-sections";
 import { CalendarWidget } from "@/components/home/calendar-widget";
@@ -20,7 +18,10 @@ import { getLocale, getDictionary } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: { tab?: string | string[] } }) {
+  // «О нас» used to be a tab here (/?tab=about); old links and bookmarks go to its own page now.
+  if (searchParams.tab === "about") redirect("/about");
+
   const session = await getServerSession(authOptions);
   const userId = session!.user.id;
   const locale = getLocale();
@@ -127,23 +128,16 @@ export default async function HomePage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <Reveal index={2}>
-          <HomeTabPanel tab="news">
-            <NewsList
-              news={news}
-              categories={newsCategories}
-              locale={locale}
-              title={dict.home.news}
-              emptyText={dict.home.noNews}
-              newBadge={dict.home.newBadge}
-              common={dict.common}
-              dict={dict.newsBoard}
-              tabBar={<HomeTabBar labels={dict.home.tabs} panel="news" />}
-            />
-          </HomeTabPanel>
-          {/* "О нас" is fetched only when the tab is opened for the first time */}
-          <HomeTabPanel tab="about" lazy>
-            <AboutPanel locale={locale} dict={dict.home.about} tabBar={<HomeTabBar labels={dict.home.tabs} panel="about" />} />
-          </HomeTabPanel>
+          <NewsList
+            news={news}
+            categories={newsCategories}
+            locale={locale}
+            title={dict.home.news}
+            emptyText={dict.home.noNews}
+            newBadge={dict.home.newBadge}
+            common={dict.common}
+            dict={dict.newsBoard}
+          />
         </Reveal>
         <div>
           <Reveal index={3}>

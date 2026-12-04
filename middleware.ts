@@ -80,6 +80,7 @@ export const config = {
   // open to anyone who knows the link.
   matcher: [
     "/",
+    "/about/:path*",
     "/compass/:path*",
     "/training/:path*",
     "/org-structure/:path*",

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BookOpen,
   Home,
   User,
   Building2,
@@ -100,6 +101,7 @@ export function IconSidebar({
 
   const links = [
     { href: "/", label: dict.nav.home, icon: Home },
+    { href: "/about", label: dict.nav.about, icon: BookOpen },
     { href: "/compass", label: dict.nav.compass, icon: Compass },
     { href: "/training", label: dict.nav.training, icon: GraduationCap },
     { href: "/org-structure", label: dict.nav.orgStructure, icon: Building2 },

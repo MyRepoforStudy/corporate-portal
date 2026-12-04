@@ -40,7 +40,7 @@ export function filledLanguages(row: AboutTexts): Record<Locale, boolean> {
   };
 }
 
-// --- what the home page shows ------------------------------------------------
+// --- what the «О нас» page shows (app/(portal)/about) ----------------------------
 
 export interface AboutSectionView {
   id: string;
@@ -75,6 +75,35 @@ export function buildPublicTree(rows: AboutRowLike[], locale: Locale): AboutChap
         .sort(byOrder)
         .map(view),
     }));
+}
+
+/** What a reader actually reads of a text in the Markdown subset (components/about/rich-text.tsx): without the
+    photo tags, link targets, table pipes and list or heading marks. */
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(/!\[[^\]\n]*\]\([^)\s]+\)/g, " ")
+    .replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, "$1")
+    .replace(/^\s*\|?\s*:?-{2,}.*$/gm, " ")
+    .replace(/^\s*\d+[.)]\s+/gm, " ")
+    .replace(/[|#>*•]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Characters of plain text read per minute, for the "≈ N мин" labels (an estimate, not a promise). */
+const CHARS_PER_MINUTE = 1100;
+
+/** Characters of plain text in a chapter: its own text plus the titles and texts of its sections. */
+export function chapterLength(chapter: AboutChapterView): number {
+  return chapter.sections.reduce(
+    (sum, section) => sum + plainText(section.title).length + plainText(section.body).length,
+    plainText(chapter.body).length
+  );
+}
+
+/** Minutes of reading for that many characters, at least one. */
+export function readingMinutes(chars: number): number {
+  return Math.max(1, Math.round(chars / CHARS_PER_MINUTE));
 }
 
 // --- JSON export / import ------------------------------------------------------
