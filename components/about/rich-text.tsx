@@ -144,10 +144,14 @@ export function safeHref(url: string): string | null {
   return null;
 }
 
-/** Only a picture uploaded to this portal (/uploads/<name>.<image extension>); no other source is ever requested. */
+/**
+ * Only a picture uploaded to this portal: /uploads/<name>.<image extension>, or a picture of a knowledge-base page,
+ * /api/kb/files/<id> (served only to those who may read that page). No other source is ever requested.
+ */
 export function safeImageSrc(url: string): string | null {
   const src = url.trim();
-  return /^\/uploads\/[A-Za-z0-9._-]+\.(?:png|jpe?g|webp|gif)$/i.test(src) ? src : null;
+  if (/^\/uploads\/[A-Za-z0-9._-]+\.(?:png|jpe?g|webp|gif)$/i.test(src)) return src;
+  return /^\/api\/kb\/files\/[a-z0-9]{8,40}$/.test(src) ? src : null;
 }
 
 function Picture({ src, alt, className }: { src: string; alt: string; className: string }) {

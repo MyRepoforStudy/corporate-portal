@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, DoorOpen, Search, User } from "lucide-react";
+import { Building2, DoorOpen, FileText, Search, User } from "lucide-react";
 import type { Department, Employee, Position, Room } from "@prisma/client";
 import type { Dictionary } from "@/lib/i18n";
 
@@ -10,9 +10,11 @@ interface SearchResponse {
   employees: (Employee & { department: Department; position: Position })[];
   departments: Department[];
   rooms: Room[];
+  /** Knowledge-base pages the employee may read (the server filters them). */
+  kbPages: { id: string; title: string; spaceName: string }[];
 }
 
-const EMPTY: SearchResponse = { employees: [], departments: [], rooms: [] };
+const EMPTY: SearchResponse = { employees: [], departments: [], rooms: [], kbPages: [] };
 
 export function GlobalSearch({ dict }: { dict: Dictionary["search"] }) {
   const router = useRouter();
@@ -38,7 +40,7 @@ export function GlobalSearch({ dict }: { dict: Dictionary["search"] }) {
           signal: controller.signal,
         });
         if (res.ok) {
-          setResults(await res.json());
+          setResults({ ...EMPTY, ...(await res.json()) });
         }
       } catch {
         // aborted by a newer keystroke; ignore
@@ -71,7 +73,11 @@ export function GlobalSearch({ dict }: { dict: Dictionary["search"] }) {
 
   const trimmed = query.trim();
   const hasQuery = trimmed.length >= 2;
-  const hasResults = results.employees.length > 0 || results.departments.length > 0 || results.rooms.length > 0;
+  const hasResults =
+    results.employees.length > 0 ||
+    results.departments.length > 0 ||
+    results.rooms.length > 0 ||
+    results.kbPages.length > 0;
 
   return (
     <div ref={containerRef} className="relative hidden w-full max-w-[16rem] sm:block">
@@ -147,6 +153,26 @@ export function GlobalSearch({ dict }: { dict: Dictionary["search"] }) {
                     >
                       <DoorOpen className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
                       <span className="truncate text-gray-900">{room.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {results.kbPages.length > 0 && (
+                <div>
+                  <p className="bg-gray-50 px-3 py-1.5 text-xs text-gray-500">{dict.kbPages}</p>
+                  {results.kbPages.map((page) => (
+                    <button
+                      key={page.id}
+                      type="button"
+                      onClick={() => goTo(`/kb/page/${page.id}`)}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50"
+                    >
+                      <FileText className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-gray-900">{page.title}</span>
+                        <span className="block truncate text-xs text-gray-500">{page.spaceName}</span>
+                      </span>
                     </button>
                   ))}
                 </div>

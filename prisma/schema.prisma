@@ -41,6 +41,17 @@ enum SuggestionStatus {
   DONE
 }
 
+// "База знаний": who may read a section of a department's space (besides the space's editors and managers, who see
+// everything in it). lib/kb-access.ts is the one place that applies it.
+enum KbAccess {
+  // every signed-in employee
+  ALL
+  // the space's department and every department under it
+  DEPARTMENT
+  // the listed departments (each with the ones under it) and the listed people
+  SELECTED
+}
+
 model User {
   id          String    @id @default(cuid())
   ldapUid     String    @unique
@@ -62,6 +73,9 @@ model User {
   auditLogs             AuditLog[]
   itRequests            ItRequest[]
   suggestions           Suggestion[]
+  kbEditorOf            KbEditor[]
+  kbPagesUpdated        KbPage[]        @relation("KbPageUpdatedBy")
+  kbPageVersions        KbPageVersion[]
 
   lastLoginAt DateTime?
   createdAt   DateTime  @default(now())
@@ -113,6 +127,7 @@ model Department {
   employees   Employee[]
   vacancies   Vacancy[]
   jobPostings JobPosting[]
+  kbSpace     KbSpace?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -610,4 +625,114 @@ model TrainingMaterial {
   updatedAt DateTime @updatedAt
 
   @@index([sectionId, order])
+}
+
+// "База знаний" (/kb, docs/knowledge-base.md): a department of any level of the org chart may have one space with
+// its own sections and pages. The administrator creates the space (Admin -> База знаний); the head of the department
+// (or of a department above it) names the editors; the editors write. Who reads what is decided per section
+// (KbAccess, lib/kb-access.ts). The administrator manages spaces and editors but reads only what any employee could.
+model KbSpace {
+  id           String     @id @default(cuid())
+  departmentId String     @unique
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  // A line or two under the name of the space: what is kept here.
+  description  String?
+
+  sections KbSection[]
+  editors  KbEditor[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Who may write in a space besides its managers (the heads of its department and of the departments above it).
+model KbEditor {
+  spaceId String
+  space   KbSpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@id([spaceId, userId])
+  @@index([userId])
+}
+
+model KbSection {
+  id          String   @id @default(cuid())
+  spaceId     String
+  space       KbSpace  @relation(fields: [spaceId], references: [id], onDelete: Restrict)
+  title       String
+  description String?
+  order       Int      @default(0)
+  access      KbAccess @default(DEPARTMENT)
+  // SELECTED only: the departments (each with the ones under it) and the users who may read. Plain ids on purpose:
+  // a department or user deleted later simply stops matching.
+  allowedDepartmentIds String[] @default([])
+  allowedUserIds       String[] @default([])
+
+  pages KbPage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([spaceId, order])
+}
+
+model KbPage {
+  id          String    @id @default(cuid())
+  sectionId   String
+  section     KbSection @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  title       String
+  // Simple Markdown, rendered like the texts of "О нас" (components/about/rich-text.tsx). Pictures in it point to
+  // /api/kb/files/<id>, which checks the reader's access like the page itself.
+  content     String    @default("")
+  // false = a draft: only the editors and managers of the space see it.
+  isPublished Boolean   @default(false)
+  order       Int       @default(0)
+
+  updatedById String?
+  updatedBy   User?     @relation("KbPageUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  versions KbPageVersion[]
+  files    KbFile[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sectionId, order])
+}
+
+// Every saved state of a page's title and text, newest last: the history an editor can look through and restore.
+model KbPageVersion {
+  id       String  @id @default(cuid())
+  pageId   String
+  page     KbPage  @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  title    String
+  content  String
+  authorId String?
+  author   User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([pageId, createdAt])
+}
+
+// A file of a page: an attachment listed under it, or a picture inside its text (isImage). Kept on disk in
+// public/uploads/kb/<storedName>, a folder middleware.ts never lets through: the file is served only by
+// /api/kb/files/<id> to someone who may read the page.
+model KbFile {
+  id           String   @id @default(cuid())
+  pageId       String
+  page         KbPage   @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  storedName   String   @unique
+  fileName     String
+  size         Int
+  mimeType     String
+  isImage      Boolean  @default(false)
+  uploadedById String?
+
+  createdAt DateTime @default(now())
+
+  @@index([pageId])
 }

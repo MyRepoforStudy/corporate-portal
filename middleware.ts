@@ -1,11 +1,16 @@
 import { getToken } from "next-auth/jwt";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isPrivateUpload } from "@/lib/private-uploads";
 
 const PUBLIC_API_PATHS = ["/api/auth", "/api/health", "/api/ready"];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (isPrivateUpload(pathname)) {
+    return NextResponse.json({ error: "Не найдено" }, { status: 404 });
+  }
 
   if (PUBLIC_API_PATHS.some((path) => pathname.startsWith(path))) {
     return NextResponse.next();
@@ -43,6 +48,7 @@ export async function middleware(request: NextRequest) {
     "it-requests",
     "appearance",
     "suggestions",
+    "kb",
   ];
   const isAdminArea = pathname.startsWith("/admin") || pathname.startsWith("/api/admin");
   const isAdminOnlyArea = ADMIN_ONLY_SEGMENTS.some(
@@ -83,6 +89,7 @@ export const config = {
     "/about/:path*",
     "/compass/:path*",
     "/training/:path*",
+    "/kb/:path*",
     "/org-structure/:path*",
     "/vacancies/:path*",
     "/bookings/:path*",

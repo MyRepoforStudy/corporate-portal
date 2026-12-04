@@ -13,6 +13,7 @@ import {
   Compass,
   ExternalLink,
   GraduationCap,
+  Library,
   type LucideIcon,
 } from "lucide-react";
 import type { ResourceLink } from "@prisma/client";
@@ -104,6 +105,7 @@ export function IconSidebar({
     { href: "/about", label: dict.nav.about, icon: BookOpen },
     { href: "/compass", label: dict.nav.compass, icon: Compass },
     { href: "/training", label: dict.nav.training, icon: GraduationCap },
+    { href: "/kb", label: dict.nav.kb, icon: Library },
     { href: "/org-structure", label: dict.nav.orgStructure, icon: Building2 },
     { href: "/vacancies", label: dict.nav.vacancies, icon: Briefcase },
     { href: "/bookings", label: dict.nav.bookings, icon: CalendarClock },
