@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { useI18n } from "@/components/i18n-provider";
 
 /** A window over the page for the editing forms of the knowledge base. Escape or the cross closes it. */
 export function KbDialog({
@@ -16,6 +17,7 @@ export function KbDialog({
   wide?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const closeLabel = useI18n().dict.common.close;
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -40,7 +42,7 @@ export function KbDialog({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Закрыть"
+            aria-label={closeLabel}
             className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
           >
             <X className="h-4 w-4" aria-hidden="true" />

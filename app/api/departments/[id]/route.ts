@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { ApiError, requireHrOrAdmin, handleApiError } from "@/lib/rbac";
+import { ApiError, apiErrorResponse, requireHrOrAdmin, handleApiError } from "@/lib/rbac";
 import { departmentCuratorSchema, departmentSchema } from "@/lib/validations/org";
 import { logAudit } from "@/lib/audit";
 
@@ -14,10 +14,7 @@ export async function PUT(
     const data = departmentSchema.parse(body);
 
     if (data.parentId === params.id) {
-      return NextResponse.json(
-        { error: "Отдел не может быть родителем самого себя" },
-        { status: 400 }
-      );
+      return apiErrorResponse(400, "Отдел не может быть родителем самого себя");
     }
 
     const department = await prisma.department.update({

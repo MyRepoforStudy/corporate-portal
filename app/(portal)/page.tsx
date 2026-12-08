@@ -17,6 +17,7 @@ import { hasBookingAccess } from "@/lib/booking-access";
 import { getAppearance } from "@/lib/appearance-db";
 import { newYearGreeting } from "@/lib/appearance";
 import { getLocale, getDictionary } from "@/lib/i18n";
+import { localize } from "@/lib/i18n/content";
 
 export const dynamic = "force-dynamic";
 
@@ -33,15 +34,15 @@ export default async function HomePage({ searchParams }: { searchParams: { tab?:
   const appointmentWindow = getAppointmentWindow();
 
   const [
-    news,
-    newsCategories,
-    nearestBooking,
-    employeesWithBirthdays,
-    upcomingHolidays,
-    recentHires,
-    announcements,
+    newsRows,
+    categoryRows,
+    bookingRow,
+    birthdayRows,
+    holidayRows,
+    hireRows,
+    announcementRows,
     currentUser,
-    appointments,
+    appointmentRows,
   ] = await Promise.all([
       prisma.news.findMany({
         where: { isPublished: true },
@@ -72,7 +73,7 @@ export default async function HomePage({ searchParams }: { searchParams: { tab?:
           photoUrl: true,
           email: true,
           phone: true,
-          position: { select: { title: true } },
+          position: { select: { title: true, translations: true } },
         },
       }),
       prisma.holiday.findMany({
@@ -103,8 +104,38 @@ export default async function HomePage({ searchParams }: { searchParams: { tab?:
       }),
     ]);
 
+  // Everything HR typed in, in the reader's language (Russian where nothing is translated): lib/i18n/content.ts.
+  const position = <T extends { title: string; translations: unknown }>(row: T) => localize(row, ["title"], locale);
+  const department = <T extends { name: string; translations: unknown }>(row: T) => localize(row, ["name"], locale);
+  const news = newsRows.map((item) => ({
+    ...localize(item, ["title", "content"], locale),
+    category: item.category && localize(item.category, ["name"], locale),
+  }));
+  const newsCategories = categoryRows.map((category) => localize(category, ["name"], locale));
+  const nearestBooking = bookingRow && { ...bookingRow, room: localize(bookingRow.room, ["name"], locale) };
+  const employeesWithBirthdays = birthdayRows.map((person) => ({
+    ...person,
+    position: person.position && position(person.position),
+  }));
+  const upcomingHolidays = holidayRows.map((holiday) => localize(holiday, ["title"], locale));
+  const recentHires = hireRows.map((person) => ({
+    ...person,
+    position: person.position && position(person.position),
+    department: department(person.department),
+  }));
+  const announcements = announcementRows.map((item) => localize(item, ["title"], locale));
+  const appointments = appointmentRows.map((item) => ({
+    ...localize(item, ["positionTitle", "departmentName", "note"], locale),
+    employee: { ...item.employee, position: item.employee.position && position(item.employee.position) },
+  }));
+
   const upcomingBirthdays = getUpcomingBirthdays(employeesWithBirthdays);
-  const employee = currentUser?.employee ?? null;
+  const ownEmployee = currentUser?.employee ?? null;
+  const employee = ownEmployee && {
+    ...ownEmployee,
+    position: ownEmployee.position && position(ownEmployee.position),
+    department: department(ownEmployee.department),
+  };
   const canBook = hasBookingAccess({ role: session!.user.role, canBookRooms: currentUser?.canBookRooms });
   // The New Year greeting on the banner, within the period set in Admin -> Оформление.
   const newYear = newYearGreeting(await getAppearance());

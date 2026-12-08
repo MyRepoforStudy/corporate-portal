@@ -18,8 +18,9 @@ export const dynamic = "force-dynamic";
 export default async function KbSpacePage({ params }: { params: { spaceId: string } }) {
   const session = await getServerSession(authOptions);
   const locale = getLocale();
-  const dict = getDictionary(locale).kb;
-  const ctx = await loadKbContext(session!);
+  const fullDict = getDictionary(locale);
+  const dict = fullDict.kb;
+  const ctx = await loadKbContext(session!, locale);
   const spaces = await loadSpaces(ctx);
   const space = spaces.find((item) => item.id === params.spaceId);
   if (!space) notFound();
@@ -83,7 +84,8 @@ export default async function KbSpacePage({ params }: { params: { spaceId: strin
                 <KbSpaceTools
                   spaceId={space.id}
                   spaceName={space.name}
-                  description={space.description}
+                  description={space.source?.description ?? null}
+                  descriptionTranslations={space.source?.translations ?? {}}
                   canEdit={rights.canEdit}
                   canManageEditors={rights.canManageEditors}
                   editors={space.editors.map((editor) => ({ id: editor.userId, name: editor.name }))}
@@ -109,19 +111,23 @@ export default async function KbSpacePage({ params }: { params: { spaceId: strin
                     </div>
                     {section.description && <p className="mt-0.5 text-xs text-gray-500">{section.description}</p>}
                   </div>
-                  {rights.canEdit && (
+                  {rights.canEdit && section.source && (
                     <KbSectionActions
                       spaceId={space.id}
                       spaceName={space.name}
                       departments={departments}
                       section={{
                         id: section.id,
-                        title: section.title,
-                        description: section.description ?? "",
+                        title: section.source.title,
+                        description: section.source.description ?? "",
+                        translations: section.source.translations,
                         order: section.order,
                         access: section.access,
                         departmentIds: section.allowedDepartmentIds,
-                        users: section.allowedUserIds.map((id) => ({ id, name: allowedNames.get(id) ?? "Удалённый пользователь" })),
+                        users: section.allowedUserIds.map((id) => ({
+                          id,
+                          name: allowedNames.get(id) ?? fullDict.kbEditor.deletedUser,
+                        })),
                         pagesCount: section.pages.length,
                       }}
                     />

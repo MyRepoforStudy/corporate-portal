@@ -4,34 +4,51 @@ import { useState, type FormEvent } from "react";
 import type { ResourceLink } from "@prisma/client";
 import { useCrudList } from "@/lib/hooks/use-crud-list";
 import { RESOURCE_LINK_ICONS, RESOURCE_LINK_ICON_OPTIONS } from "@/lib/resource-link-icons";
+import { langValue, readTranslations, withTranslation, type EditLang, type Translations } from "@/lib/i18n/content";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
+import { LangTabs } from "@/components/admin/lang-tabs";
 
 const emptyForm = { title: "", url: "", description: "", icon: "Link", order: "0" };
+const FIELDS = ["title", "description"] as const;
 
 export function ResourceLinksAdmin() {
-  const { items, isLoading, create, update, remove } =
-    useCrudList<ResourceLink>("/api/resource-links");
+  const { t } = useAdminI18n();
+  const { items, isLoading, create, update, remove } = useCrudList<ResourceLink>("/api/resource-links");
   const [form, setForm] = useState(emptyForm);
+  const [translations, setTranslations] = useState<Translations>({});
+  const [lang, setLang] = useState<EditLang>("ru");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const PreviewIcon = RESOURCE_LINK_ICONS[form.icon] ?? RESOURCE_LINK_ICONS.Link;
 
+  function reset() {
+    setEditingId(null);
+    setForm(emptyForm);
+    setTranslations({});
+    setLang("ru");
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    if (!form.title.trim()) {
+      setLang("ru");
+      return;
+    }
     const payload = {
       title: form.title,
       url: form.url,
       description: form.description,
       icon: form.icon,
       order: Number(form.order),
+      translations,
     };
     const result = editingId ? await update(editingId, payload) : await create(payload);
     if (result) {
       setError(result);
       return;
     }
-    setForm(emptyForm);
-    setEditingId(null);
+    reset();
   }
 
   function startEdit(link: ResourceLink) {
@@ -43,37 +60,38 @@ export function ResourceLinksAdmin() {
       icon: link.icon,
       order: String(link.order),
     });
-  }
-
-  function cancelEdit() {
-    setEditingId(null);
-    setForm(emptyForm);
+    setTranslations(readTranslations(link.translations));
+    setLang("ru");
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Удалить ресурс?")) return;
+    if (!confirm(t.resourceLinks.confirmDelete)) return;
     const result = await remove(id);
     if (result) setError(result);
+  }
+
+  function setText(field: (typeof FIELDS)[number], text: string) {
+    if (lang === "ru") setForm({ ...form, [field]: text });
+    else setTranslations(withTranslation(translations, lang, field, text));
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-gray-900">Полезные ресурсы</h1>
-        <p className="text-sm text-gray-500">
-          Ссылки на внешние корпоративные сайты (Wiki, Redmine и т.п.), отображаются на главной
-          странице у всех сотрудников
-        </p>
+        <h1 className="text-xl font-semibold text-gray-900">{t.resourceLinks.title}</h1>
+        <p className="text-sm text-gray-500">{t.resourceLinks.subtitle}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-white p-4 sm:grid-cols-2">
+        <LangTabs value={lang} onChange={setLang} translations={translations} fields={FIELDS} className="sm:col-span-2" />
         <input
           type="text"
-          placeholder="Название (например, Wiki)"
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
+          placeholder={t.resourceLinks.name}
+          value={langValue(translations, lang, "title", form.title)}
+          onChange={(e) => setText("title", e.target.value)}
+          maxLength={100}
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
-          required
+          required={lang === "ru"}
         />
         <input
           type="url"
@@ -85,15 +103,16 @@ export function ResourceLinksAdmin() {
         />
         <input
           type="text"
-          placeholder="Краткое описание (необязательно)"
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
+          placeholder={t.resourceLinks.description}
+          value={langValue(translations, lang, "description", form.description)}
+          onChange={(e) => setText("description", e.target.value)}
+          maxLength={200}
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
         />
         <input
           type="number"
           min={0}
-          placeholder="Порядок сортировки"
+          placeholder={t.common.orderPlaceholder}
           value={form.order}
           onChange={(e) => setForm({ ...form, order: e.target.value })}
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
@@ -109,7 +128,7 @@ export function ResourceLinksAdmin() {
           >
             {RESOURCE_LINK_ICON_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t.resourceLinks.icons[option.value] ?? option.label}
               </option>
             ))}
           </select>
@@ -122,22 +141,18 @@ export function ResourceLinksAdmin() {
             type="submit"
             className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
           >
-            {editingId ? "Сохранить" : "Добавить ресурс"}
+            {editingId ? t.common.save : t.resourceLinks.add}
           </button>
           {editingId && (
-            <button
-              type="button"
-              onClick={cancelEdit}
-              className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100"
-            >
-              Отмена
+            <button type="button" onClick={reset} className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">
+              {t.common.cancel}
             </button>
           )}
         </div>
       </form>
 
       {isLoading ? (
-        <p className="text-sm text-gray-500">Загрузка...</p>
+        <p className="text-sm text-gray-500">{t.common.loading}</p>
       ) : (
         <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
           {items.map((link) => {
@@ -158,10 +173,10 @@ export function ResourceLinksAdmin() {
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <button onClick={() => startEdit(link)} className="text-sm text-brand-700 hover:underline dark:text-brand-300">
-                    Изменить
+                    {t.common.edit}
                   </button>
                   <button onClick={() => handleDelete(link.id)} className="text-sm text-red-600 dark:text-red-400 hover:underline">
-                    Удалить
+                    {t.common.delete}
                   </button>
                 </div>
               </div>

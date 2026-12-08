@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { translationsSchema } from "@/lib/validations/translations";
 
 /** Empty or missing -> null; otherwise trimmed and at most `max` characters. */
 const optionalText = (max: number, message: string) =>
@@ -13,6 +14,7 @@ export const trainingSectionSchema = z.object({
   title: z.string().trim().min(2, "Название раздела: минимум 2 символа").max(150, "Название раздела: до 150 символов"),
   description: optionalText(500, "Описание раздела: до 500 символов"),
   order: z.coerce.number().int().min(0).max(1000).default(0),
+  translations: translationsSchema({ title: 150, description: 500 }),
 });
 
 /** A document uploaded through /api/admin/training/upload: /uploads/<name>.<pdf|doc|docx|xls|xlsx|ppt|pptx>. */
@@ -36,6 +38,7 @@ export const trainingMaterialSchema = z
     ),
     isPublished: z.boolean().default(true),
     order: z.coerce.number().int().min(0).max(1000).default(0),
+    translations: translationsSchema({ title: 200, content: 50000 }),
   })
   .refine((material) => material.content || material.fileUrl || material.linkUrl, {
     message: "Добавьте текст, файл или ссылку",

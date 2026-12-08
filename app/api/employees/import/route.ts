@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireHrOrAdmin, handleApiError, ApiError } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
+import { getLocale } from "@/lib/i18n";
+import { translateApiMessage } from "@/lib/i18n/api-messages";
 import { ImportFormatError, parseEmployeeImport, type ParsedEmployeeImport } from "@/lib/employee-import";
 import { saveEmployeeImport } from "@/lib/employee-import-run";
 
@@ -32,7 +34,11 @@ export async function POST(request: NextRequest) {
         `новых отделов ${outcome.departmentsCreated}, должностей ${outcome.positionsCreated}`,
     });
 
-    return NextResponse.json(outcome);
+    const locale = getLocale();
+    return NextResponse.json({
+      ...outcome,
+      errors: outcome.errors.map((item) => ({ ...item, message: translateApiMessage(item.message, locale) })),
+    });
   } catch (error) {
     return handleApiError(error);
   }

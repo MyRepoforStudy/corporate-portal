@@ -6,14 +6,21 @@ import { ImagePlus, Paperclip } from "lucide-react";
 import type { TrainingMaterial, TrainingSection } from "@prisma/client";
 import { RichText } from "@/components/about/rich-text";
 import { materialIcon } from "@/components/training/material-icon";
-import { formatFileSize } from "@/lib/i18n/format";
-import { TRAINING_FILE_ACCEPT, TRAINING_FILE_MAX_BYTES, linkHost, materialsCountRu } from "@/lib/training";
+import { fill, formatCount, formatFileSize } from "@/lib/i18n/format";
+import { langValue, readTranslations, withTranslation, type EditLang, type Translations } from "@/lib/i18n/content";
+import type { Locale } from "@/lib/i18n";
+import type { AdminDictionary } from "@/lib/i18n/admin";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
+import { LangTabs } from "@/components/admin/lang-tabs";
+import { TRAINING_FILE_ACCEPT, TRAINING_FILE_MAX_BYTES, linkHost } from "@/lib/training";
 
 type Section = TrainingSection & { materials: TrainingMaterial[] };
 
 const API = "/api/admin/training";
 const MAX_MB = Math.round(TRAINING_FILE_MAX_BYTES / (1024 * 1024));
 const IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
+const SECTION_FIELDS = ["title", "description"] as const;
+const MATERIAL_FIELDS = ["title", "content"] as const;
 
 const inputClass =
   "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500";
@@ -43,39 +50,20 @@ const emptyMaterialForm = {
 type MaterialForm = typeof emptyMaterialForm;
 
 /** Why a request failed, in words for HR. */
-async function errorText(res: Response | null): Promise<string> {
-  if (!res) return "Нет связи с сервером. Проверьте сеть и попробуйте ещё раз.";
+async function errorText(res: Response | null, t: AdminDictionary): Promise<string> {
+  if (!res) return t.common.networkError;
   if (res.status === 413) {
     // A request carries a little more than the file itself, hence the margin.
-    return `Сервер не принял файл: он больше, чем разрешает веб-сервер. Администратору: в Nginx нужен client_max_body_size не меньше ${MAX_MB + 5}m.`;
+    return fill(t.training.rejectedBySize, { mb: MAX_MB + 5 });
   }
   const body = await res.json().catch(() => null);
   const fieldErrors = body?.details?.fieldErrors as Record<string, string[]> | undefined;
   const formErrors = body?.details?.formErrors as string[] | undefined;
   const first = (fieldErrors ? Object.values(fieldErrors).flat()[0] : undefined) ?? formErrors?.[0];
-  return first ?? body?.error ?? "Что-то пошло не так";
-}
-
-/** Sends a change; null when it is saved, otherwise the reason it was not. */
-async function send(method: "POST" | "PUT" | "DELETE", url: string, body?: unknown): Promise<string | null> {
-  const res = await fetch(url, {
-    method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch(() => null);
-  return res?.ok ? null : errorText(res);
+  return first ?? body?.error ?? t.common.somethingWrong;
 }
 
 type Uploaded = { url: string; name?: string; size?: number };
-
-/** "file" - the file of a material; "image" - a photo inside its text. */
-async function upload(field: "file" | "image", file: File): Promise<Uploaded | { error: string }> {
-  const body = new FormData();
-  body.append(field, file);
-  const res = await fetch(`${API}/upload`, { method: "POST", body }).catch(() => null);
-  if (!res?.ok) return { error: await errorText(res) };
-  return (await res.json()) as Uploaded;
-}
 
 function formFromMaterial(material: TrainingMaterial): MaterialForm {
   return {
@@ -91,7 +79,8 @@ function formFromMaterial(material: TrainingMaterial): MaterialForm {
   };
 }
 
-function toPayload(form: MaterialForm) {
+/** What the API gets; without `translations` (a quick "publish" from the list) the stored ones stay as they are. */
+function toPayload(form: MaterialForm, translations?: Translations) {
   return {
     sectionId: form.sectionId,
     title: form.title,
@@ -102,35 +91,43 @@ function toPayload(form: MaterialForm) {
     linkUrl: form.linkUrl.trim() || null,
     isPublished: form.isPublished,
     order: Number(form.order) || 0,
+    ...(translations ? { translations } : {}),
   };
 }
 
 /** "Положение.pdf · 2,4 МБ · forms.office.com · текст · порядок 0" */
-function materialSummary(material: TrainingMaterial): string {
+function materialSummary(material: TrainingMaterial, t: AdminDictionary, locale: Locale): string {
   const parts: string[] = [];
   if (material.fileName) {
     parts.push(
-      material.fileSize !== null ? `${material.fileName} · ${formatFileSize(material.fileSize, "ru")}` : material.fileName
+      material.fileSize !== null
+        ? `${material.fileName} · ${formatFileSize(material.fileSize, locale)}`
+        : material.fileName
     );
   }
   if (material.linkUrl) parts.push(linkHost(material.linkUrl));
-  if (material.content) parts.push("текст");
-  parts.push(`порядок ${material.order}`);
+  if (material.content) parts.push(t.training.textMark);
+  parts.push(fill(t.training.orderN, { n: material.order }));
   return parts.join(" · ");
 }
 
 /** Admin -> Обучение: sections and the materials in them (HR and admin). */
 export function TrainingAdmin() {
+  const { t, locale } = useAdminI18n();
   const [sections, setSections] = useState<Section[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [sectionForm, setSectionForm] = useState<SectionForm>(emptySectionForm);
+  const [sectionTranslations, setSectionTranslations] = useState<Translations>({});
+  const [sectionLang, setSectionLang] = useState<EditLang>("ru");
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [sectionError, setSectionError] = useState<string | null>(null);
   const [isSavingSection, setIsSavingSection] = useState(false);
 
   const [form, setForm] = useState<MaterialForm>(emptyMaterialForm);
+  const [translations, setTranslations] = useState<Translations>({});
+  const [lang, setLang] = useState<EditLang>("ru");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -143,16 +140,35 @@ export function TrainingAdmin() {
   const photoInput = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
 
+  /** Sends a change; null when it is saved, otherwise the reason it was not. */
+  async function send(method: "POST" | "PUT" | "DELETE", url: string, body?: unknown): Promise<string | null> {
+    const res = await fetch(url, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }).catch(() => null);
+    return res?.ok ? null : errorText(res, t);
+  }
+
+  /** "file" - the file of a material; "image" - a photo inside its text. */
+  async function upload(field: "file" | "image", file: File): Promise<Uploaded | { error: string }> {
+    const body = new FormData();
+    body.append(field, file);
+    const res = await fetch(`${API}/upload`, { method: "POST", body }).catch(() => null);
+    if (!res?.ok) return { error: await errorText(res, t) };
+    return (await res.json()) as Uploaded;
+  }
+
   const load = useCallback(async () => {
     const res = await fetch(`${API}/sections`).catch(() => null);
     if (res?.ok) {
       setSections(await res.json());
       setLoadError(null);
     } else {
-      setLoadError(await errorText(res));
+      setLoadError(await errorText(res, t));
     }
     setIsLoading(false);
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -169,14 +185,24 @@ export function TrainingAdmin() {
 
   // --- Sections ---
 
+  function setSectionText(field: (typeof SECTION_FIELDS)[number], text: string) {
+    if (sectionLang === "ru") setSectionForm({ ...sectionForm, [field]: text });
+    else setSectionTranslations(withTranslation(sectionTranslations, sectionLang, field, text));
+  }
+
   async function saveSection(event: FormEvent) {
     event.preventDefault();
     setSectionError(null);
+    if (sectionForm.title.trim().length < 2) {
+      setSectionLang("ru");
+      return;
+    }
     setIsSavingSection(true);
     const payload = {
       title: sectionForm.title,
       description: sectionForm.description.trim() || null,
       order: Number(sectionForm.order) || 0,
+      translations: sectionTranslations,
     };
     const failure = editingSectionId
       ? await send("PUT", `${API}/sections/${editingSectionId}`, payload)
@@ -186,8 +212,7 @@ export function TrainingAdmin() {
       setSectionError(failure);
       return;
     }
-    setSectionForm(emptySectionForm);
-    setEditingSectionId(null);
+    cancelSection();
     await load();
   }
 
@@ -195,23 +220,30 @@ export function TrainingAdmin() {
     setEditingSectionId(section.id);
     setSectionError(null);
     setSectionForm({ title: section.title, description: section.description ?? "", order: String(section.order) });
+    setSectionTranslations(readTranslations(section.translations));
+    setSectionLang("ru");
   }
 
   function cancelSection() {
     setEditingSectionId(null);
     setSectionError(null);
     setSectionForm(emptySectionForm);
+    setSectionTranslations({});
+    setSectionLang("ru");
   }
 
   async function deleteSection(section: Section) {
     setSectionError(null);
     if (section.materials.length > 0) {
       setSectionError(
-        `Раздел «${section.title}» не пуст (${materialsCountRu(section.materials.length)}): сначала удалите материалы или перенесите в другой раздел.`
+        fill(t.training.sectionNotEmpty, {
+          title: section.title,
+          count: formatCount(section.materials.length, t.training.materialsForms, locale),
+        })
       );
       return;
     }
-    if (!confirm(`Удалить раздел «${section.title}»?`)) return;
+    if (!confirm(fill(t.training.confirmDeleteSection, { title: section.title }))) return;
     const failure = await send("DELETE", `${API}/sections/${section.id}`);
     if (failure) setSectionError(failure);
     if (editingSectionId === section.id) cancelSection();
@@ -220,15 +252,25 @@ export function TrainingAdmin() {
 
   // --- Materials ---
 
+  function setMaterialText(field: (typeof MATERIAL_FIELDS)[number], text: string) {
+    if (lang === "ru") setForm({ ...form, [field]: text });
+    else setTranslations(withTranslation(translations, lang, field, text));
+  }
+
   async function saveMaterial(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    if (form.title.trim().length < 2) {
+      setLang("ru");
+      return;
+    }
     if (!form.content.trim() && !form.fileUrl && !form.linkUrl.trim()) {
-      setError("Добавьте текст, файл или ссылку");
+      setLang("ru");
+      setError(t.training.needContent);
       return;
     }
     setIsSaving(true);
-    const payload = toPayload(form);
+    const payload = toPayload(form, translations);
     const failure = editingId
       ? await send("PUT", `${API}/materials/${editingId}`, payload)
       : await send("POST", `${API}/materials`, payload);
@@ -239,6 +281,8 @@ export function TrainingAdmin() {
     }
     // The next material most likely goes to the same section.
     setForm({ ...emptyMaterialForm, sectionId: form.sectionId });
+    setTranslations({});
+    setLang("ru");
     setEditingId(null);
     setPreview(false);
     await load();
@@ -248,7 +292,7 @@ export function TrainingAdmin() {
     setError(null);
     if (fileInput.current) fileInput.current.value = "";
     if (file.size > TRAINING_FILE_MAX_BYTES) {
-      setError(`Файл больше ${MAX_MB} МБ. Уменьшите его или выложите в общее хранилище и добавьте ссылку.`);
+      setError(fill(t.training.fileTooBig, { mb: MAX_MB }));
       return;
     }
     setUploading("file");
@@ -266,7 +310,10 @@ export function TrainingAdmin() {
     }));
   }
 
-  /** Uploads a photo and puts ![](address) on a line of its own at the cursor (at the end while previewing). */
+  /**
+   * Uploads a photo and puts ![](address) on a line of its own at the cursor (at the end while previewing), in the
+   * text of the language being edited.
+   */
   async function insertPhoto(file: File) {
     setError(null);
     setUploading("image");
@@ -278,12 +325,10 @@ export function TrainingAdmin() {
       return;
     }
     const area = preview ? null : contentRef.current;
-    setForm((current) => {
-      const text = current.content;
-      const before = text.slice(0, area ? area.selectionStart : text.length).replace(/\s+$/, "");
-      const after = text.slice(area ? area.selectionEnd : text.length).replace(/^\s+/, "");
-      return { ...current, content: `${before}${before ? "\n\n" : ""}![](${result.url})${after ? "\n\n" : ""}${after}` };
-    });
+    const text = langValue(translations, lang, "content", form.content);
+    const before = text.slice(0, area ? area.selectionStart : text.length).replace(/\s+$/, "");
+    const after = text.slice(area ? area.selectionEnd : text.length).replace(/^\s+/, "");
+    setMaterialText("content", `${before}${before ? "\n\n" : ""}![](${result.url})${after ? "\n\n" : ""}${after}`);
   }
 
   function editMaterial(material: TrainingMaterial) {
@@ -291,6 +336,8 @@ export function TrainingAdmin() {
     setError(null);
     setPreview(false);
     setForm(formFromMaterial(material));
+    setTranslations(readTranslations(material.translations));
+    setLang("ru");
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -299,6 +346,8 @@ export function TrainingAdmin() {
     setError(null);
     setPreview(false);
     setForm((current) => ({ ...emptyMaterialForm, sectionId: current.sectionId }));
+    setTranslations({});
+    setLang("ru");
   }
 
   async function togglePublished(material: TrainingMaterial) {
@@ -320,8 +369,8 @@ export function TrainingAdmin() {
 
   async function deleteMaterial(material: TrainingMaterial) {
     setListError(null);
-    const fileNote = material.fileName ? ` Файл «${material.fileName}» будет удалён с сервера.` : "";
-    if (!confirm(`Удалить материал «${material.title}»?${fileNote}`)) return;
+    const fileNote = material.fileName ? fill(t.training.fileWillBeDeleted, { name: material.fileName }) : "";
+    if (!confirm(`${fill(t.training.confirmDeleteMaterial, { title: material.title })}${fileNote}`)) return;
     const failure = await send("DELETE", `${API}/materials/${material.id}`);
     if (failure) setListError(failure);
     if (editingId === material.id) cancelMaterial();
@@ -330,19 +379,19 @@ export function TrainingAdmin() {
 
   const materialsTotal = sections.reduce((sum, section) => sum + section.materials.length, 0);
   const FileIcon = materialIcon({ fileName: form.fileName || null, linkUrl: null });
+  const content = langValue(translations, lang, "content", form.content);
+  // The preview of a language without its own text shows the Russian one, as the employees would see it.
+  const previewText = content.trim() ? content : form.content;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold text-gray-900">Обучение</h1>
-          <p className="text-sm text-gray-500">
-            Материалы для обучения сотрудников: тексты, документы, ссылки на видео и тесты. Их видят все сотрудники в
-            разделе «Обучение»; черновики видны только здесь.
-          </p>
+          <h1 className="text-xl font-semibold text-gray-900">{t.training.title}</h1>
+          <p className="text-sm text-gray-500">{t.training.subtitle}</p>
         </div>
         <Link href="/training" className="shrink-0 text-sm text-brand-700 hover:underline dark:text-brand-300">
-          Как видят сотрудники →
+          {t.training.asEmployees}
         </Link>
       </div>
 
@@ -350,39 +399,47 @@ export function TrainingAdmin() {
 
       <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-4">
         <div>
-          <h2 className="text-sm font-semibold text-gray-900">Разделы</h2>
-          <p className="text-xs text-gray-500">
-            Темы или курсы, по которым сгруппированы материалы. Раздел без опубликованных материалов сотрудникам не
-            показывается.
-          </p>
+          <h2 className="text-sm font-semibold text-gray-900">{t.training.sections}</h2>
+          <p className="text-xs text-gray-500">{t.training.sectionsHint}</p>
         </div>
+
+        <LangTabs
+          value={sectionLang}
+          onChange={setSectionLang}
+          translations={sectionTranslations}
+          fields={SECTION_FIELDS}
+        />
 
         <form
           onSubmit={saveSection}
           className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_5.5rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_5.5rem_auto] lg:items-end"
         >
           <label className="block">
-            <span className={captionClass}>{editingSectionId ? "Название раздела (изменение)" : "Название раздела"}</span>
+            <span className={captionClass}>
+              {editingSectionId ? t.training.sectionTitleEditing : t.training.sectionTitle}
+            </span>
             <input
-              value={sectionForm.title}
-              onChange={(e) => setSectionForm({ ...sectionForm, title: e.target.value })}
-              minLength={2}
+              value={langValue(sectionTranslations, sectionLang, "title", sectionForm.title)}
+              onChange={(e) => setSectionText("title", e.target.value)}
+              placeholder={sectionLang === "ru" ? undefined : sectionForm.title}
+              minLength={sectionLang === "ru" ? 2 : undefined}
               maxLength={150}
               className={inputClass}
-              required
+              required={sectionLang === "ru"}
             />
           </label>
           <label className="block">
-            <span className={captionClass}>Описание (необязательно)</span>
+            <span className={captionClass}>{t.training.sectionDescription}</span>
             <input
-              value={sectionForm.description}
-              onChange={(e) => setSectionForm({ ...sectionForm, description: e.target.value })}
+              value={langValue(sectionTranslations, sectionLang, "description", sectionForm.description)}
+              onChange={(e) => setSectionText("description", e.target.value)}
+              placeholder={sectionLang === "ru" ? undefined : sectionForm.description}
               maxLength={500}
               className={inputClass}
             />
           </label>
           <label className="block">
-            <span className={captionClass}>Порядок</span>
+            <span className={captionClass}>{t.common.order}</span>
             <input
               type="number"
               min={0}
@@ -394,11 +451,11 @@ export function TrainingAdmin() {
           </label>
           <div className="flex gap-2 sm:col-span-3 lg:col-span-1">
             <button type="submit" disabled={isSavingSection} className={`${primaryButton} whitespace-nowrap`}>
-              {isSavingSection ? "Сохранение..." : editingSectionId ? "Сохранить" : "Добавить раздел"}
+              {isSavingSection ? t.common.saving : editingSectionId ? t.common.save : t.training.addSection}
             </button>
             {editingSectionId && (
               <button type="button" onClick={cancelSection} className={cancelButton}>
-                Отмена
+                {t.common.cancel}
               </button>
             )}
           </div>
@@ -407,9 +464,9 @@ export function TrainingAdmin() {
         {sectionError && <p className={errorClass}>{sectionError}</p>}
 
         {isLoading ? (
-          <p className="text-sm text-gray-500">Загрузка...</p>
+          <p className="text-sm text-gray-500">{t.common.loading}</p>
         ) : sections.length === 0 ? (
-          <p className="text-sm text-gray-500">Разделов пока нет. Начните с раздела, затем добавьте в него материалы.</p>
+          <p className="text-sm text-gray-500">{t.training.noSections}</p>
         ) : (
           <div className="divide-y divide-gray-100 rounded-md border border-gray-200">
             {sections.map((section) => {
@@ -424,17 +481,18 @@ export function TrainingAdmin() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-gray-900">{section.title}</p>
                     <p className="text-xs text-gray-500">
-                      {materialsCountRu(section.materials.length)}
-                      {drafts > 0 && `, из них черновиков: ${drafts}`} · порядок {section.order}
+                      {formatCount(section.materials.length, t.training.materialsForms, locale)}
+                      {drafts > 0 && fill(t.training.draftsCount, { n: drafts })} ·{" "}
+                      {fill(t.training.orderN, { n: section.order })}
                       {section.description && ` · ${section.description}`}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     <button type="button" onClick={() => editSection(section)} className={linkButton}>
-                      Изменить
+                      {t.common.edit}
                     </button>
                     <button type="button" onClick={() => deleteSection(section)} className={dangerButton}>
-                      Удалить
+                      {t.common.delete}
                     </button>
                   </div>
                 </div>
@@ -449,17 +507,19 @@ export function TrainingAdmin() {
         onSubmit={saveMaterial}
         className="scroll-mt-6 space-y-3 rounded-lg border border-gray-200 bg-white p-4"
       >
-        <h2 className="text-sm font-semibold text-gray-900">{editingId ? "Изменить материал" : "Новый материал"}</h2>
+        <h2 className="text-sm font-semibold text-gray-900">
+          {editingId ? t.training.editMaterial : t.training.newMaterial}
+        </h2>
 
         {isLoading ? (
-          <p className="text-sm text-gray-500">Загрузка...</p>
+          <p className="text-sm text-gray-500">{t.common.loading}</p>
         ) : sections.length === 0 ? (
-          <p className="text-sm text-gray-500">Сначала добавьте раздел.</p>
+          <p className="text-sm text-gray-500">{t.training.addSectionFirst}</p>
         ) : (
           <>
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_5.5rem]">
               <label className="block">
-                <span className={captionClass}>Раздел</span>
+                <span className={captionClass}>{t.training.section}</span>
                 <select
                   value={form.sectionId}
                   onChange={(e) => setForm({ ...form, sectionId: e.target.value })}
@@ -474,7 +534,7 @@ export function TrainingAdmin() {
                 </select>
               </label>
               <label className="block">
-                <span className={captionClass}>Порядок</span>
+                <span className={captionClass}>{t.common.order}</span>
                 <input
                   type="number"
                   min={0}
@@ -486,21 +546,24 @@ export function TrainingAdmin() {
               </label>
             </div>
 
+            <LangTabs value={lang} onChange={setLang} translations={translations} fields={MATERIAL_FIELDS} />
+
             <label className="block">
-              <span className={captionClass}>Название</span>
+              <span className={captionClass}>{t.training.materialTitle}</span>
               <input
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                minLength={2}
+                value={langValue(translations, lang, "title", form.title)}
+                onChange={(e) => setMaterialText("title", e.target.value)}
+                placeholder={lang === "ru" ? undefined : form.title}
+                minLength={lang === "ru" ? 2 : undefined}
                 maxLength={200}
                 className={inputClass}
-                required
+                required={lang === "ru"}
               />
             </label>
 
             <div>
               <div className="mb-1 flex items-center justify-between gap-3">
-                <span className="text-xs text-gray-500">Текст (необязательно): что изучить, порядок действий, пояснения</span>
+                <span className="text-xs text-gray-500">{t.training.content}</span>
                 <div className="flex items-center gap-4">
                   <button
                     type="button"
@@ -509,14 +572,14 @@ export function TrainingAdmin() {
                     className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300"
                   >
                     <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                    {uploading === "image" ? "Загрузка..." : "Вставить фото"}
+                    {uploading === "image" ? t.common.loading : t.common.insertPhoto}
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreview((value) => !value)}
                     className="text-xs font-medium text-brand-700 hover:underline dark:text-brand-300"
                   >
-                    {preview ? "Редактировать" : "Предпросмотр"}
+                    {preview ? t.common.editText : t.common.preview}
                   </button>
                 </div>
                 <input
@@ -529,36 +592,32 @@ export function TrainingAdmin() {
               </div>
               {preview ? (
                 <div className="min-h-[10rem] rounded-md border border-gray-200 px-3 py-2">
-                  {form.content.trim() ? (
-                    <RichText text={form.content} />
+                  {previewText.trim() ? (
+                    <RichText text={previewText} />
                   ) : (
-                    <p className="text-sm italic text-gray-500">Пусто</p>
+                    <p className="text-sm italic text-gray-500">{t.common.empty}</p>
                   )}
                 </div>
               ) : (
                 <textarea
                   ref={contentRef}
-                  value={form.content}
-                  onChange={(e) => setForm({ ...form, content: e.target.value })}
+                  value={content}
+                  onChange={(e) => setMaterialText("content", e.target.value)}
                   rows={8}
                   maxLength={50000}
                   className={`${inputClass} font-mono text-[13px] leading-relaxed`}
                 />
               )}
               <details className="mt-2 text-xs text-gray-600">
-                <summary className="cursor-pointer text-gray-700">Как оформлять текст</summary>
-                <pre className="mt-2 whitespace-pre-wrap rounded-md bg-gray-50 p-3 font-mono text-[12px] leading-relaxed text-gray-700">{`Абзацы разделяются пустой строкой.
-## Подзаголовок
-- пункт списка
-1. пункт нумерованного списка
-> важное замечание (выноска)
-**жирный текст**   [ссылка](https://example.com)
-![подпись](/uploads/...)   фото: кнопка «Вставить фото» делает это сама.`}</pre>
+                <summary className="cursor-pointer text-gray-700">{t.common.markdownHelpTitle}</summary>
+                <pre className="mt-2 whitespace-pre-wrap rounded-md bg-gray-50 p-3 font-mono text-[12px] leading-relaxed text-gray-700">
+                  {t.common.markdownHelp}
+                </pre>
               </details>
             </div>
 
             <div>
-              <span className={captionClass}>Файл (необязательно)</span>
+              <span className={captionClass}>{t.training.file}</span>
               {form.fileUrl ? (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <span className="flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm text-gray-700">
@@ -567,11 +626,11 @@ export function TrainingAdmin() {
                       {form.fileName}
                     </span>
                     {form.fileSize !== null && (
-                      <span className="shrink-0 text-xs text-gray-500">{formatFileSize(form.fileSize, "ru")}</span>
+                      <span className="shrink-0 text-xs text-gray-500">{formatFileSize(form.fileSize, locale)}</span>
                     )}
                   </span>
                   <a href={form.fileUrl} target="_blank" rel="noopener" className={linkButton}>
-                    Открыть
+                    {t.common.open}
                   </a>
                   <button
                     type="button"
@@ -579,14 +638,14 @@ export function TrainingAdmin() {
                     onClick={() => fileInput.current?.click()}
                     className={linkButton}
                   >
-                    {uploading === "file" ? "Загрузка..." : "Заменить"}
+                    {uploading === "file" ? t.common.loading : t.common.replace}
                   </button>
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, fileUrl: "", fileName: "", fileSize: null })}
                     className={dangerButton}
                   >
-                    Убрать
+                    {t.common.remove}
                   </button>
                 </div>
               ) : (
@@ -597,7 +656,7 @@ export function TrainingAdmin() {
                   className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
                   <Paperclip className="h-4 w-4" aria-hidden="true" />
-                  {uploading === "file" ? "Загрузка..." : "Прикрепить файл"}
+                  {uploading === "file" ? t.common.loading : t.training.attachFile}
                 </button>
               )}
               <input
@@ -607,20 +666,17 @@ export function TrainingAdmin() {
                 className="hidden"
                 onChange={(e) => e.target.files?.[0] && attachFile(e.target.files[0])}
               />
-              <p className="mt-1 text-xs text-gray-500">
-                PDF, Word, Excel или PowerPoint, до {MAX_MB} МБ. PDF сотрудники откроют прямо в браузере, остальные
-                файлы скачают. Видео загрузите в общее хранилище и добавьте ссылкой.
-              </p>
+              <p className="mt-1 text-xs text-gray-500">{fill(t.training.fileHint, { mb: MAX_MB })}</p>
             </div>
 
             <label className="block">
-              <span className={captionClass}>Ссылка (необязательно): видеозапись, онлайн-курс, тест</span>
+              <span className={captionClass}>{t.training.link}</span>
               <input
                 type="url"
                 inputMode="url"
                 placeholder="https://"
                 pattern="https?://.+"
-                title="Ссылка должна начинаться с http:// или https://"
+                title={t.training.linkFormat}
                 value={form.linkUrl}
                 onChange={(e) => setForm({ ...form, linkUrl: e.target.value })}
                 maxLength={2000}
@@ -634,18 +690,18 @@ export function TrainingAdmin() {
                 checked={form.isPublished}
                 onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
               />
-              Опубликован — виден сотрудникам (без галочки — черновик)
+              {t.training.published}
             </label>
 
             {error && <p className={errorClass}>{error}</p>}
 
             <div className="flex gap-2">
               <button type="submit" disabled={isSaving || uploading !== null} className={primaryButton}>
-                {isSaving ? "Сохранение..." : editingId ? "Сохранить" : "Добавить материал"}
+                {isSaving ? t.common.saving : editingId ? t.common.save : t.training.addMaterial}
               </button>
               {editingId && (
                 <button type="button" onClick={cancelMaterial} className={cancelButton}>
-                  Отмена
+                  {t.common.cancel}
                 </button>
               )}
             </div>
@@ -655,7 +711,7 @@ export function TrainingAdmin() {
 
       {sections.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-gray-900">Материалы: {materialsTotal}</h2>
+          <h2 className="text-sm font-semibold text-gray-900">{fill(t.training.materialsTotal, { n: materialsTotal })}</h2>
           {listError && <p className={errorClass}>{listError}</p>}
           {sections.map((section) => (
             <div key={section.id} className="overflow-hidden rounded-lg border border-gray-200 bg-white">
@@ -663,7 +719,7 @@ export function TrainingAdmin() {
                 {section.title}
               </p>
               {section.materials.length === 0 ? (
-                <p className="px-4 py-3 text-sm text-gray-500">Пока пусто</p>
+                <p className="px-4 py-3 text-sm text-gray-500">{t.training.sectionEmpty}</p>
               ) : (
                 <div className="divide-y divide-gray-100">
                   {section.materials.map((material) => {
@@ -682,22 +738,24 @@ export function TrainingAdmin() {
                               {material.title}
                               {!material.isPublished && (
                                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
-                                  Черновик
+                                  {t.training.draft}
                                 </span>
                               )}
                             </p>
-                            <p className="break-words text-xs text-gray-500">{materialSummary(material)}</p>
+                            <p className="break-words text-xs text-gray-500">
+                              {materialSummary(material, t, locale)}
+                            </p>
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-3">
                           <button type="button" onClick={() => togglePublished(material)} className={linkButton}>
-                            {material.isPublished ? "В черновик" : "Опубликовать"}
+                            {material.isPublished ? t.training.toDraft : t.training.publish}
                           </button>
                           <button type="button" onClick={() => editMaterial(material)} className={linkButton}>
-                            Изменить
+                            {t.common.edit}
                           </button>
                           <button type="button" onClick={() => deleteMaterial(material)} className={dangerButton}>
-                            Удалить
+                            {t.common.delete}
                           </button>
                         </div>
                       </div>

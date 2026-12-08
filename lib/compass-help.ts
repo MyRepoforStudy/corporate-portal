@@ -6,6 +6,7 @@ import {
   HELP_TITLE_MAX,
   type CompassHelpSettings,
 } from "@/lib/compass-help-types";
+import { translationsSchema } from "@/lib/validations/translations";
 
 // "Тебе помогут" on the Compass page, edited in Admin -> Компас новичка (HR and admin), stored in SiteSetting.
 // The checks of what the admin sends and of what is stored. Pure (no database), so it can be tested on its own.
@@ -45,6 +46,7 @@ const helpCardSchema = z
       .nullable()
       .optional()
       .transform(emptyToNull),
+    translations: translationsSchema({ title: HELP_TITLE_MAX, text: HELP_TEXT_MAX }),
   })
   .refine((card) => card.employeeId || card.text || card.email || card.phone, {
     message: "Кроме заголовка нужен сотрудник, текст, e-mail или телефон",

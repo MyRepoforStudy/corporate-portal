@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import type { ItRequest } from "@prisma/client";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
 
 type ItRequestWithRequester = ItRequest & { requester: { displayName: string; email: string } };
 
 export function ItRequestsAdmin() {
+  const { t } = useAdminI18n();
   const [items, setItems] = useState<ItRequestWithRequester[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +35,7 @@ export function ItRequestsAdmin() {
     });
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      setError(body?.error ?? "Не удалось изменить статус");
+      setError(body?.error ?? t.itRequests.statusFailed);
       return;
     }
     await load();
@@ -42,16 +44,16 @@ export function ItRequestsAdmin() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-gray-900">IT-заявки</h1>
-        <p className="text-sm text-gray-500">Заявки сотрудников в IT, отправленные со страницы «IT-сервисы».</p>
+        <h1 className="text-xl font-semibold text-gray-900">{t.itRequests.title}</h1>
+        <p className="text-sm text-gray-500">{t.itRequests.subtitle}</p>
       </div>
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       {isLoading ? (
-        <p className="text-sm text-gray-500">Загрузка...</p>
+        <p className="text-sm text-gray-500">{t.common.loading}</p>
       ) : items.length === 0 ? (
-        <p className="text-sm text-gray-500">Заявок пока нет.</p>
+        <p className="text-sm text-gray-500">{t.itRequests.none}</p>
       ) : (
         <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
           {items.map((item) => (
@@ -66,7 +68,7 @@ export function ItRequestsAdmin() {
                         : "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300"
                     }`}
                   >
-                    {item.status === "OPEN" ? "Открыта" : "Решена"}
+                    {item.status === "OPEN" ? t.itRequests.open : t.itRequests.resolved}
                   </span>
                 </p>
                 <p className="mt-0.5 whitespace-pre-line text-sm text-gray-600">{item.description}</p>
@@ -79,7 +81,7 @@ export function ItRequestsAdmin() {
                   onClick={() => resolve(item.id)}
                   className="shrink-0 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs text-brand-700 hover:border-brand-300 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-900/40"
                 >
-                  Отметить решённой
+                  {t.itRequests.markResolved}
                 </button>
               )}
             </div>

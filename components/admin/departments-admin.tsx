@@ -8,6 +8,10 @@ import { DepartmentCurators } from "@/components/admin/department-curators";
 import { DepartmentIcon } from "@/components/org-structure/department-icon";
 import { DEPARTMENT_ICONS, autoDepartmentIconKey, departmentIconOption } from "@/lib/department-icons";
 import { DEPARTMENT_DIRECTIONS_MAX } from "@/lib/validations/org";
+import { fill } from "@/lib/i18n/format";
+import { langValue, readTranslations, withTranslation, type EditLang, type Translations } from "@/lib/i18n/content";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
+import { LangTabs } from "@/components/admin/lang-tabs";
 
 type DepartmentWithCount = Department & {
   _count: { employees: number };
@@ -49,6 +53,8 @@ const emptyForm = {
   directions: "",
 };
 const DESCRIPTION_MAX = 1000;
+// The texts with a Kazakh and a Korean version; the directions translation is kept one per line, as typed.
+const FIELDS = ["name", "description", "location", "directions"] as const;
 
 const directionLines = (text: string) =>
   text
@@ -57,9 +63,12 @@ const directionLines = (text: string) =>
     .filter(Boolean);
 
 export function DepartmentsAdmin() {
+  const { t } = useAdminI18n();
   const { items, isLoading, reload, create, update, remove } =
     useCrudList<DepartmentWithCount>("/api/departments");
   const [form, setForm] = useState(emptyForm);
+  const [translations, setTranslations] = useState<Translations>({});
+  const [lang, setLang] = useState<EditLang>("ru");
   const [headEmployee, setHeadEmployee] = useState<EmployeeOption | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,9 +90,21 @@ export function DepartmentsAdmin() {
       .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
   }, [items]);
 
+  function reset() {
+    setEditingId(null);
+    setForm(emptyForm);
+    setTranslations({});
+    setLang("ru");
+    setHeadEmployee(null);
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    if (!form.name.trim()) {
+      setLang("ru");
+      return;
+    }
     const payload = {
       name: form.name,
       parentId: form.parentId || null,
@@ -96,15 +117,14 @@ export function DepartmentsAdmin() {
       email: form.email.trim() || null,
       location: form.location.trim() || null,
       directions: directionLines(form.directions),
+      translations,
     };
     const result = editingId ? await update(editingId, payload) : await create(payload);
     if (result) {
       setError(result);
       return;
     }
-    setForm(emptyForm);
-    setHeadEmployee(null);
-    setEditingId(null);
+    reset();
   }
 
   function startEdit(dept: DepartmentWithCount) {
@@ -121,44 +141,52 @@ export function DepartmentsAdmin() {
       location: dept.location ?? "",
       directions: dept.directions.join("\n"),
     });
+    setTranslations(readTranslations(dept.translations));
+    setLang("ru");
     setHeadEmployee(dept.headEmployee);
   }
 
-  function cancelEdit() {
-    setEditingId(null);
-    setForm(emptyForm);
-    setHeadEmployee(null);
-  }
-
   async function handleDelete(id: string) {
-    if (!confirm("Удалить отдел? Возможно только если в нём нет сотрудников и подотделов.")) return;
+    if (!confirm(t.departments.confirmDelete)) return;
     const result = await remove(id);
     if (result) setError(result);
   }
 
+  function setText(field: (typeof FIELDS)[number], text: string) {
+    if (lang === "ru") setForm({ ...form, [field]: text });
+    else setTranslations(withTranslation(translations, lang, field, text));
+  }
+
+  const iconLabel = (key: string, fallback: string) => t.departmentIcons[key] ?? fallback;
+  const autoIcon = departmentIconOption(autoDepartmentIconKey(form.name));
+  const description = langValue(translations, lang, "description", form.description);
+
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold text-gray-900">Отделы</h1>
+      <h1 className="text-xl font-semibold text-gray-900">{t.departments.title}</h1>
 
       <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-white p-4">
+        <LangTabs value={lang} onChange={setLang} translations={translations} fields={FIELDS} className="w-full" />
         <div>
-          <label className="mb-1 block text-sm text-gray-700">Название</label>
+          <label className="mb-1 block text-sm text-gray-700">{t.departments.name}</label>
           <input
             type="text"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            value={langValue(translations, lang, "name", form.name)}
+            onChange={(e) => setText("name", e.target.value)}
+            placeholder={lang === "ru" ? undefined : form.name}
+            maxLength={200}
             className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
-            required
+            required={lang === "ru"}
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm text-gray-700">Родительский отдел</label>
+          <label className="mb-1 block text-sm text-gray-700">{t.departments.parent}</label>
           <select
             value={form.parentId}
             onChange={(e) => setForm({ ...form, parentId: e.target.value })}
             className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
           >
-            <option value="">— нет (верхний уровень) —</option>
+            <option value="">{t.departments.noParent}</option>
             {sorted
               .filter((d) => d.id !== editingId)
               .map((d) => (
@@ -170,12 +198,12 @@ export function DepartmentsAdmin() {
         </div>
         <div className="w-64">
           <label className="mb-1 block text-sm text-gray-700">
-            Руководитель <span className="font-normal text-gray-500">(необязательно)</span>
+            {t.departments.head} <span className="font-normal text-gray-500">({t.common.optional})</span>
           </label>
           <DepartmentHeadPicker value={headEmployee} onChange={setHeadEmployee} />
         </div>
         <div>
-          <label className="mb-1 block text-sm text-gray-700">Иконка на оргструктуре</label>
+          <label className="mb-1 block text-sm text-gray-700">{t.departments.icon}</label>
           <div className="flex items-center gap-2">
             <DepartmentIcon department={{ name: form.name, icon: form.icon || null }} size={38} />
             <select
@@ -184,18 +212,20 @@ export function DepartmentsAdmin() {
               className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
             >
               <option value="">
-                Авто по названию — {departmentIconOption(autoDepartmentIconKey(form.name))?.label ?? "здание"}
+                {fill(t.departments.iconAuto, {
+                  icon: autoIcon ? iconLabel(autoIcon.key, autoIcon.label) : t.departments.iconDefault,
+                })}
               </option>
               {DEPARTMENT_ICONS.map((option) => (
                 <option key={option.key} value={option.key}>
-                  {option.label}
+                  {iconLabel(option.key, option.label)}
                 </option>
               ))}
             </select>
           </div>
         </div>
         <div>
-          <label className="mb-1 block text-sm text-gray-700">Порядок</label>
+          <label className="mb-1 block text-sm text-gray-700">{t.common.order}</label>
           <input
             type="number"
             min={0}
@@ -211,49 +241,49 @@ export function DepartmentsAdmin() {
             onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
             className="h-4 w-4 rounded border-gray-300"
           />
-          Опубликован
+          {t.departments.published}
         </label>
         <fieldset className="w-full space-y-3 border-t border-gray-100 pt-3">
-          <legend className="text-sm text-gray-500">
-            Боковая панель «Оргструктуры» — всё необязательно, незаполненное там помечено как «не указано»
-          </legend>
+          <legend className="text-sm text-gray-500">{t.departments.panelLegend}</legend>
           <div>
             <label htmlFor="department-description" className="mb-1 block text-sm text-gray-700">
-              Основные функции и задачи
+              {t.departments.description}
             </label>
             <textarea
               id="department-description"
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              value={description}
+              onChange={(e) => setText("description", e.target.value)}
               rows={3}
               maxLength={DESCRIPTION_MAX}
-              placeholder="Чем занимается подразделение: 2–3 предложения"
+              placeholder={lang === "ru" || !form.description ? t.departments.descriptionPlaceholder : form.description}
               className="w-full max-w-3xl rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"
             />
-            {form.description.length > DESCRIPTION_MAX - 100 && (
+            {description.length > DESCRIPTION_MAX - 100 && (
               <p className="mt-0.5 text-xs text-gray-500">
-                {form.description.length} / {DESCRIPTION_MAX}
+                {description.length} / {DESCRIPTION_MAX}
               </p>
             )}
           </div>
           <div>
             <label htmlFor="department-directions" className="mb-1 block text-sm text-gray-700">
-              Направления деятельности{" "}
-              <span className="font-normal text-gray-500">(по одному в строке, до {DEPARTMENT_DIRECTIONS_MAX})</span>
+              {t.departments.directions}{" "}
+              <span className="font-normal text-gray-500">
+                {fill(t.departments.directionsHint, { max: DEPARTMENT_DIRECTIONS_MAX })}
+              </span>
             </label>
             <textarea
               id="department-directions"
-              value={form.directions}
-              onChange={(e) => setForm({ ...form, directions: e.target.value })}
+              value={langValue(translations, lang, "directions", form.directions)}
+              onChange={(e) => setText("directions", e.target.value)}
               rows={4}
-              placeholder={"Подбор и адаптация персонала\nОбучение и развитие"}
+              placeholder={lang === "ru" || !form.directions ? t.departments.directionsPlaceholder : form.directions}
               className="w-full max-w-3xl rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"
             />
           </div>
           <div className="flex flex-wrap gap-3">
             <div>
               <label htmlFor="department-phone" className="mb-1 block text-sm text-gray-700">
-                Телефон приёмной
+                {t.departments.phone}
               </label>
               <input
                 id="department-phone"
@@ -266,7 +296,7 @@ export function DepartmentsAdmin() {
             </div>
             <div>
               <label htmlFor="department-email" className="mb-1 block text-sm text-gray-700">
-                E-mail подразделения
+                {t.departments.email}
               </label>
               <input
                 id="department-email"
@@ -279,15 +309,15 @@ export function DepartmentsAdmin() {
             </div>
             <div className="min-w-[16rem] flex-1">
               <label htmlFor="department-location" className="mb-1 block text-sm text-gray-700">
-                Расположение
+                {t.departments.location}
               </label>
               <input
                 id="department-location"
                 type="text"
-                value={form.location}
-                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                value={langValue(translations, lang, "location", form.location)}
+                onChange={(e) => setText("location", e.target.value)}
                 maxLength={200}
-                placeholder="Головной офис, 3 этаж"
+                placeholder={lang === "ru" || !form.location ? t.departments.locationPlaceholder : form.location}
                 className="w-full max-w-md rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"
               />
             </div>
@@ -297,15 +327,11 @@ export function DepartmentsAdmin() {
           type="submit"
           className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
         >
-          {editingId ? "Сохранить" : "Добавить"}
+          {editingId ? t.common.save : t.common.add}
         </button>
         {editingId && (
-          <button
-            type="button"
-            onClick={cancelEdit}
-            className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100"
-          >
-            Отмена
+          <button type="button" onClick={reset} className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">
+            {t.common.cancel}
           </button>
         )}
       </form>
@@ -315,7 +341,7 @@ export function DepartmentsAdmin() {
       {blocks.length > 0 && <DepartmentCurators blocks={blocks} onSaved={reload} />}
 
       {isLoading ? (
-        <p className="text-sm text-gray-500">Загрузка...</p>
+        <p className="text-sm text-gray-500">{t.common.loading}</p>
       ) : (
         <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
           {sorted.map((dept) => (
@@ -324,19 +350,17 @@ export function DepartmentsAdmin() {
                 <DepartmentIcon department={dept} size={26} />
                 <span className="text-sm text-gray-800">{labels.get(dept.id)}</span>
                 {!dept.isPublished && (
-                  <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">
-                    скрыт
-                  </span>
+                  <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">{t.departments.hidden}</span>
                 )}
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-xs text-gray-500">{dept.headEmployee?.fullName ?? "— по рангу —"}</span>
-                <span className="text-xs text-gray-500">{dept._count.employees} сотр.</span>
+                <span className="text-xs text-gray-500">{dept.headEmployee?.fullName ?? t.departments.byRank}</span>
+                <span className="text-xs text-gray-500">{fill(t.departments.employeesCount, { n: dept._count.employees })}</span>
                 <button onClick={() => startEdit(dept)} className="text-sm text-brand-700 hover:underline dark:text-brand-300">
-                  Изменить
+                  {t.common.edit}
                 </button>
                 <button onClick={() => handleDelete(dept.id)} className="text-sm text-red-600 dark:text-red-400 hover:underline">
-                  Удалить
+                  {t.common.delete}
                 </button>
               </div>
             </div>

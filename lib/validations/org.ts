@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { translationsSchema } from "@/lib/validations/translations";
 
 /** Optional free text of a department: "" or null = none, missing = leave the stored value as it is. */
 const optionalText = (max: number, message: string) =>
@@ -40,6 +41,8 @@ export const departmentSchema = z.object({
     .array(z.string().trim().min(1).max(160, "Направление — не больше 160 символов"))
     .max(DEPARTMENT_DIRECTIONS_MAX, `Не больше ${DEPARTMENT_DIRECTIONS_MAX} направлений`)
     .optional(),
+  // name, description, location and directions (one per line) in Kazakh and Korean. Missing = leave as it is.
+  translations: translationsSchema({ name: 200, description: 1000, location: 200, directions: 2400 }),
 });
 
 // Admin -> Отделы, «Первая страница «Оргструктуры»»: who oversees a block (null = nobody, the block goes to the
@@ -51,6 +54,7 @@ export const departmentCuratorSchema = z.object({
 export const positionSchema = z.object({
   title: z.string().trim().min(2, "Минимум 2 символа").max(150),
   rank: z.coerce.number().int("Должно быть целым числом").min(0).max(1000).default(0),
+  translations: translationsSchema({ title: 150 }),
 });
 
 export const employeeSchema = z.object({

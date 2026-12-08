@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireHrOrAdmin, handleApiError, ApiError } from "@/lib/rbac";
+import { requireHrOrAdmin, handleApiError, ApiError, apiErrorResponse } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
 import { compassHelpInputSchema, describeCompassHelp, type CompassHelpSettings } from "@/lib/compass-help";
 import { getCompassHelp, legacyHelpDepartments, saveCompassHelp } from "@/lib/compass-help-db";
+import { getDictionary } from "@/lib/i18n";
 
 // Admin -> Компас новичка -> «Тебе помогут» (HR and admin). Always per request: it reads the session.
 export const dynamic = "force-dynamic";
@@ -28,16 +29,26 @@ export async function GET() {
     const saved = settings !== null;
     if (!settings) {
       const { hrHead, itHead } = await legacyHelpDepartments();
+      // The default texts come with their Kazakh and Korean versions, as the page shows them today.
+      const [ru, kk, ko] = (["ru", "kk", "ko"] as const).map((code) => getDictionary(code).compass);
       settings = {
         showManager: true,
         cards: [
-          { title: "HR", employeeId: hrHead?.id ?? null, text: hrHead ? null : "Обратитесь в отдел кадров.", email: null, phone: null },
+          {
+            title: "HR",
+            employeeId: hrHead?.id ?? null,
+            text: hrHead ? null : ru.helpHrFallback,
+            email: null,
+            phone: null,
+            translations: hrHead ? {} : { kk: { text: kk.helpHrFallback }, ko: { text: ko.helpHrFallback } },
+          },
           {
             title: "IT Support",
             employeeId: itHead?.id ?? null,
-            text: itHead ? null : "Обратитесь в IT-департамент.",
+            text: itHead ? null : ru.helpItFallback,
             email: null,
             phone: null,
+            translations: itHead ? {} : { kk: { text: kk.helpItFallback }, ko: { text: ko.helpItFallback } },
           },
         ],
       } satisfies CompassHelpSettings;
@@ -77,7 +88,7 @@ export async function PUT(request: NextRequest) {
     });
     return NextResponse.json({ settings, saved: true, employees: found });
   } catch (error) {
-    if (error instanceof ZodError) return NextResponse.json({ error: "Ошибка в данных" }, { status: 400 });
+    if (error instanceof ZodError) return apiErrorResponse(400, "Ошибка в данных");
     return handleApiError(error);
   }
 }

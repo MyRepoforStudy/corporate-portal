@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { translationsSchema } from "@/lib/validations/translations";
 
 export const recurrenceSchema = z.object({
   frequency: z.enum(["DAILY", "WEEKLY"]),
@@ -53,6 +54,8 @@ export const roomSchema = z.object({
   floor: z.coerce.number().int().min(-5).max(200),
   equipment: z.array(z.string().trim().min(1)).default([]),
   isActive: z.boolean().default(true),
+  // name, and equipment as the admin types it (comma-separated), in Kazakh and Korean
+  translations: translationsSchema({ name: 150, equipment: 1000 }),
 });
 
 export type RoomInput = z.infer<typeof roomSchema>;

@@ -21,6 +21,7 @@ export async function saveCompassHelp(value: CompassHelpSettings): Promise<Compa
       text: card.text,
       email: card.email,
       phone: card.phone,
+      translations: card.translations ?? {},
     })),
   } satisfies Prisma.InputJsonObject;
   await prisma.siteSetting.upsert({

@@ -3,6 +3,10 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FilePlus2, FolderPlus, PencilLine, Settings2, UserCog } from "lucide-react";
+import { fill } from "@/lib/i18n/format";
+import { langValue, withTranslation, type EditLang, type Translations } from "@/lib/i18n/content";
+import { useI18n } from "@/components/i18n-provider";
+import { LangTabs } from "@/components/admin/lang-tabs";
 import { KbDialog } from "@/components/kb/kb-dialog";
 import { KbSectionDialog, type KbDepartmentOption, type KbSectionDraft } from "@/components/kb/kb-section-dialog";
 import { UserPicker, type PickedUser } from "@/components/kb/user-picker";
@@ -13,12 +17,13 @@ import {
   linkButton,
   primaryButton,
   secondaryButton,
-  send,
+  useKbApi,
 } from "@/components/kb/kb-client";
 
 const EMPTY_SECTION: KbSectionDraft = {
   title: "",
   description: "",
+  translations: {},
   order: 0,
   access: "DEPARTMENT",
   departmentIds: [],
@@ -30,6 +35,7 @@ export function KbSpaceTools({
   spaceId,
   spaceName,
   description,
+  descriptionTranslations,
   canEdit,
   canManageEditors,
   editors,
@@ -37,14 +43,19 @@ export function KbSpaceTools({
   nextOrder,
 }: {
   spaceId: string;
+  /** In the reader's language (window titles). */
   spaceName: string;
+  /** The Russian description and its translations, as stored. */
   description: string | null;
+  descriptionTranslations: Translations;
   canEdit: boolean;
   canManageEditors: boolean;
   editors: PickedUser[];
   departments: KbDepartmentOption[];
   nextOrder: number;
 }) {
+  const t = useI18n().dict.kbEditor;
+  const { editors: editorsLabel } = useI18n().dict.kb;
   const [open, setOpen] = useState<"section" | "description" | "editors" | null>(null);
   const close = () => setOpen(null);
 
@@ -54,19 +65,19 @@ export function KbSpaceTools({
         {canEdit && (
           <button type="button" onClick={() => setOpen("section")} className={secondaryButton}>
             <FolderPlus className="h-4 w-4" aria-hidden="true" />
-            Добавить раздел
+            {t.addSection}
           </button>
         )}
         {canEdit && (
           <button type="button" onClick={() => setOpen("description")} className={secondaryButton}>
             <PencilLine className="h-4 w-4" aria-hidden="true" />
-            Описание
+            {t.description}
           </button>
         )}
         {canManageEditors && (
           <button type="button" onClick={() => setOpen("editors")} className={secondaryButton}>
             <UserCog className="h-4 w-4" aria-hidden="true" />
-            Редакторы
+            {editorsLabel}
           </button>
         )}
       </div>
@@ -80,7 +91,14 @@ export function KbSpaceTools({
           onClose={close}
         />
       )}
-      {open === "description" && <DescriptionDialog spaceId={spaceId} initial={description ?? ""} onClose={close} />}
+      {open === "description" && (
+        <DescriptionDialog
+          spaceId={spaceId}
+          initial={description ?? ""}
+          initialTranslations={descriptionTranslations}
+          onClose={close}
+        />
+      )}
       {open === "editors" && (
         <EditorsDialog spaceId={spaceId} spaceName={spaceName} initial={editors} onClose={close} />
       )}
@@ -88,16 +106,29 @@ export function KbSpaceTools({
   );
 }
 
-function DescriptionDialog({ spaceId, initial, onClose }: { spaceId: string; initial: string; onClose: () => void }) {
+function DescriptionDialog({
+  spaceId,
+  initial,
+  initialTranslations,
+  onClose,
+}: {
+  spaceId: string;
+  initial: string;
+  initialTranslations: Translations;
+  onClose: () => void;
+}) {
   const router = useRouter();
+  const { t, send } = useKbApi();
   const [text, setText] = useState(initial);
+  const [translations, setTranslations] = useState(initialTranslations);
+  const [lang, setLang] = useState<EditLang>("ru");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
-    const result = await send("PATCH", `/api/kb/spaces/${spaceId}`, { description: text.trim() || null });
+    const result = await send("PATCH", `/api/kb/spaces/${spaceId}`, { description: text.trim() || null, translations });
     setBusy(false);
     if (result.error) {
       setError(result.error);
@@ -108,13 +139,19 @@ function DescriptionDialog({ spaceId, initial, onClose }: { spaceId: string; ini
   }
 
   return (
-    <KbDialog title="Описание пространства" onClose={onClose}>
+    <KbDialog title={t.descriptionTitle} onClose={onClose}>
       <form onSubmit={save} className="space-y-3">
+        <LangTabs value={lang} onChange={setLang} translations={translations} fields={["description"]} />
         <label className="block">
-          <span className={captionClass}>Что здесь хранится — строка-две под названием</span>
+          <span className={captionClass}>{t.descriptionCaption}</span>
           <textarea
-            value={text}
-            onChange={(event) => setText(event.target.value)}
+            value={langValue(translations, lang, "description", text)}
+            onChange={(event) =>
+              lang === "ru"
+                ? setText(event.target.value)
+                : setTranslations(withTranslation(translations, lang, "description", event.target.value))
+            }
+            placeholder={lang === "ru" ? undefined : text}
             rows={3}
             maxLength={500}
             className={inputClass}
@@ -122,7 +159,7 @@ function DescriptionDialog({ spaceId, initial, onClose }: { spaceId: string; ini
         </label>
         {error && <p className={errorClass}>{error}</p>}
         <button type="submit" disabled={busy} className={primaryButton}>
-          {busy ? "Сохранение..." : "Сохранить"}
+          {busy ? t.saving : t.save}
         </button>
       </form>
     </KbDialog>
@@ -143,6 +180,7 @@ export function EditorsDialog({
   onSaved?: () => void;
 }) {
   const router = useRouter();
+  const { t, send } = useKbApi();
   const [users, setUsers] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -162,16 +200,13 @@ export function EditorsDialog({
   }
 
   return (
-    <KbDialog title={`Редакторы — ${spaceName}`} onClose={onClose}>
+    <KbDialog title={fill(t.editorsTitle, { name: spaceName })} onClose={onClose}>
       <form onSubmit={save} className="space-y-3">
-        <p className="text-sm text-gray-600">
-          Редакторы пишут и меняют страницы, разделы и доступ к ним и видят все разделы пространства, в том числе
-          закрытые. Руководители подразделения могут это всегда.
-        </p>
+        <p className="text-sm text-gray-600">{t.editorsHint}</p>
         <UserPicker value={users} onChange={setUsers} />
         {error && <p className={errorClass}>{error}</p>}
         <button type="submit" disabled={busy} className={primaryButton}>
-          {busy ? "Сохранение..." : "Сохранить"}
+          {busy ? t.saving : t.save}
         </button>
       </form>
     </KbDialog>
@@ -187,14 +222,19 @@ export function KbSectionActions({
 }: {
   spaceId: string;
   spaceName: string;
+  /** The section as stored (Russian texts and their translations), for its settings window. */
   section: KbSectionDraft & { id: string };
   departments: KbDepartmentOption[];
 }) {
   const router = useRouter();
+  const { t, send } = useKbApi();
+  const { locale } = useI18n();
   const [open, setOpen] = useState<"page" | "settings" | null>(null);
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The section's name in the reader's language for the window titles.
+  const shownTitle = locale === "ru" ? section.title : section.translations[locale]?.title || section.title;
 
   async function createPage(event: FormEvent) {
     event.preventDefault();
@@ -202,7 +242,7 @@ export function KbSectionActions({
     const result = await send<{ id: string }>("POST", `/api/kb/sections/${section.id}/pages`, { title });
     if (result.error !== undefined || !result.data?.id) {
       setBusy(false);
-      setError(result.error ?? "Не удалось создать страницу");
+      setError(result.error ?? t.createPageFailed);
       return;
     }
     router.push(`/kb/page/${result.data.id}/edit`);
@@ -213,24 +253,24 @@ export function KbSectionActions({
       <div className="flex shrink-0 items-center gap-3">
         <button type="button" onClick={() => setOpen("page")} className={`${linkButton} inline-flex items-center gap-1`}>
           <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
-          Страница
+          {t.pageButton}
         </button>
         <button
           type="button"
           onClick={() => setOpen("settings")}
           className={`${linkButton} inline-flex items-center gap-1`}
-          aria-label={`Настроить раздел «${section.title}»`}
+          aria-label={fill(t.sectionSettings, { title: shownTitle })}
         >
           <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-          Раздел
+          {t.sectionButton}
         </button>
       </div>
 
       {open === "page" && (
-        <KbDialog title={`Новая страница — ${section.title}`} onClose={() => setOpen(null)}>
+        <KbDialog title={fill(t.newPageTitle, { section: shownTitle })} onClose={() => setOpen(null)}>
           <form onSubmit={createPage} className="space-y-3">
             <label className="block">
-              <span className={captionClass}>Название страницы</span>
+              <span className={captionClass}>{t.pageName}</span>
               <input
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
@@ -240,10 +280,10 @@ export function KbSectionActions({
                 className={inputClass}
               />
             </label>
-            <p className="text-xs text-gray-500">Страница появится черновиком: её видят только редакторы, пока вы её не опубликуете.</p>
+            <p className="text-xs text-gray-500">{t.newPageDraftHint}</p>
             {error && <p className={errorClass}>{error}</p>}
             <button type="submit" disabled={busy} className={primaryButton}>
-              {busy ? "Создание..." : "Создать и открыть редактор"}
+              {busy ? t.creating : t.createAndEdit}
             </button>
           </form>
         </KbDialog>

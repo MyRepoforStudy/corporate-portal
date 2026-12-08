@@ -3,13 +3,6 @@
 export type KbAccessLevel = "ALL" | "DEPARTMENT" | "SELECTED";
 export const KB_ACCESS_LEVELS: KbAccessLevel[] = ["ALL", "DEPARTMENT", "SELECTED"];
 
-/** How the editor screens (Russian only, like the admin panel) name and explain the levels. */
-export const KB_ACCESS_RU: Record<KbAccessLevel, { label: string; hint: string }> = {
-  ALL: { label: "Весь банк", hint: "Любой сотрудник, вошедший в портал" },
-  DEPARTMENT: { label: "Подразделение", hint: "Сотрудники этого подразделения и всех отделов внутри него" },
-  SELECTED: { label: "Выбранные", hint: "Только указанные отделы (вместе с отделами внутри) и сотрудники" },
-};
-
 /** A file attached to a page: documents, archives, schemes; served for download (PDF and pictures open in the browser). */
 export const KB_FILE_MAX_BYTES = 50 * 1024 * 1024;
 /** A picture inside the text of a page. */
@@ -65,15 +58,6 @@ export function kbExtension(name: string): string {
 /** Where a file of a page is opened: /api/kb/files/<id> (it checks the reader's access). */
 export function kbFileUrl(id: string): string {
   return `/api/kb/files/${id}`;
-}
-
-/** "3 страницы", "11 страниц" for the Russian editor screens. */
-export function pagesCountRu(n: number): string {
-  const lastTwo = n % 100;
-  const last = n % 10;
-  const word =
-    lastTwo >= 11 && lastTwo <= 14 ? "страниц" : last === 1 ? "страница" : last >= 2 && last <= 4 ? "страницы" : "страниц";
-  return `${n} ${word}`;
 }
 
 /** The text of a page without its Markdown marks, for a line of preview under the title. */

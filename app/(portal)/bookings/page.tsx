@@ -4,16 +4,19 @@ import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { BookingBoard } from "@/components/bookings/booking-board";
 import { getLocale, getDictionary } from "@/lib/i18n";
+import { localizeRoom } from "@/lib/i18n/content";
 
 export const dynamic = "force-dynamic";
 
 export default async function BookingsPage() {
   const session = await getServerSession(authOptions);
-  const rooms = await prisma.room.findMany({
-    where: { isActive: true },
-    orderBy: [{ floor: "asc" }, { name: "asc" }],
-  });
   const locale = getLocale();
+  const rooms = (
+    await prisma.room.findMany({
+      where: { isActive: true },
+      orderBy: [{ floor: "asc" }, { name: "asc" }],
+    })
+  ).map((room) => localizeRoom(room, locale));
   const dict = getDictionary(locale);
 
   return (

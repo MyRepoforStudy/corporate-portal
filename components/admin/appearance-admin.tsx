@@ -6,68 +6,26 @@ import { TreePine } from "lucide-react";
 import { PortalBackground } from "@/components/layout/portal-background";
 import { NewYearHang } from "@/components/layout/new-year-hang";
 import { useToast } from "@/components/ui/toast-provider";
+import type { AdminDictionary } from "@/lib/i18n/admin";
+import type { Locale } from "@/lib/i18n";
 import {
   DAYS_IN_MONTH,
-  MONTHS_GENITIVE,
-  formatMonthDay,
   isNewYearOn,
   resolveLayers,
   type Appearance,
   type NewYearDecor,
   type NewYearMode,
 } from "@/lib/appearance";
+import { fill, formatMonthDayKey, monthNames } from "@/lib/i18n/format";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
+import { useI18n } from "@/components/i18n-provider";
 
 type BackKey = "glow" | "mountains" | "tower" | "snow";
 type NewYearKey = "garland" | "baubles" | "spruces" | "towerLights" | "greeting";
 
-const BACKGROUND: { key: BackKey; title: string; text: string }[] = [
-  {
-    key: "glow",
-    title: "Мягкое свечение",
-    text: "Тёплые размытые пятна фирменных цветов медленно плывут за карточками.",
-  },
-  {
-    key: "mountains",
-    title: "Горы Алматы",
-    text: "Силуэт гор с заснеженными вершинами внизу страницы; слои чуть смещаются друг относительно друга.",
-  },
-  {
-    key: "tower",
-    title: "Телебашня на Кок-Тобе",
-    text: "Силуэт башни на холме слева: на широких мониторах в поле страницы, на обычных — под левым меню. Огонёк на шпиле мигает.",
-  },
-  {
-    key: "snow",
-    title: "Снег",
-    text: "Падающий снег поверх страницы: для зимы и Нового года. На очень слабых компьютерах лучше выключить.",
-  },
-];
-
-const NEW_YEAR: { key: NewYearKey; title: string; text: string }[] = [
-  { key: "garland", title: "Гирлянда", text: "Огоньки висят под шапкой портала и мерцают по очереди." },
-  {
-    key: "baubles",
-    title: "Ёлочные шары",
-    text: "Висят в полях по бокам и чуть качаются. Видны только на широких мониторах (от 1800 пикселей).",
-  },
-  { key: "spruces", title: "Ели у подножия гор", text: "Заснеженные ели с огоньками внизу страницы." },
-  {
-    key: "towerLights",
-    title: "Подсветка телебашни",
-    text: "Цветные огоньки на площадках и стволе башни. Только если включена сама телебашня.",
-  },
-  {
-    key: "greeting",
-    title: "Поздравление на главной",
-    text: "«С наступающим Новым годом!» на баннере главной страницы, после 1 января — «С Новым годом!». На языке сотрудника.",
-  },
-];
-
-const MODES: { value: NewYearMode; label: string }[] = [
-  { value: "off", label: "Выключено" },
-  { value: "dates", label: "По датам" },
-  { value: "on", label: "Включено всегда" },
-];
+const BACKGROUND: BackKey[] = ["glow", "mountains", "tower", "snow"];
+const NEW_YEAR: NewYearKey[] = ["garland", "baubles", "spruces", "towerLights", "greeting"];
+const MODES: NewYearMode[] = ["off", "dates", "on"];
 
 function Switch({
   on,
@@ -102,6 +60,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 /** A calendar day without a year ("MM-DD") as two selects: day and month. */
 function MonthDayPicker({ value, onChange, label }: { value: string; onChange: (next: string) => void; label: string }) {
+  const { t, locale } = useAdminI18n();
   const [month, day] = value.split("-").map(Number);
   const days = DAYS_IN_MONTH[month - 1] ?? 31;
   const select =
@@ -109,7 +68,7 @@ function MonthDayPicker({ value, onChange, label }: { value: string; onChange: (
   return (
     <span className="inline-flex items-center gap-1.5">
       <select
-        aria-label={`${label}: число`}
+        aria-label={fill(t.appearance.dayOf, { label })}
         value={day}
         onChange={(event) => onChange(`${pad(month)}-${pad(Number(event.target.value))}`)}
         className={select}
@@ -121,7 +80,7 @@ function MonthDayPicker({ value, onChange, label }: { value: string; onChange: (
         ))}
       </select>
       <select
-        aria-label={`${label}: месяц`}
+        aria-label={fill(t.appearance.monthOf, { label })}
         value={month}
         onChange={(event) => {
           const next = Number(event.target.value);
@@ -129,7 +88,7 @@ function MonthDayPicker({ value, onChange, label }: { value: string; onChange: (
         }}
         className={select}
       >
-        {MONTHS_GENITIVE.map((name, i) => (
+        {monthNames(locale).map((name, i) => (
           <option key={name} value={i + 1}>
             {name}
           </option>
@@ -140,16 +99,31 @@ function MonthDayPicker({ value, onChange, label }: { value: string; onChange: (
 }
 
 /** Whether the New Year set is on now, in words. */
-function newYearStatus(decor: NewYearDecor): { on: boolean; text: string } {
-  if (decor.mode === "off") return { on: false, text: "Новогоднее оформление выключено." };
-  if (decor.mode === "on") return { on: true, text: "Сейчас показывается: включено без ограничения по датам." };
+function newYearStatus(
+  decor: NewYearDecor,
+  t: AdminDictionary["appearance"],
+  locale: Locale
+): { on: boolean; text: string } {
+  if (decor.mode === "off") return { on: false, text: t.statusOff };
+  if (decor.mode === "on") return { on: true, text: t.statusAlways };
   return isNewYearOn(decor)
-    ? { on: true, text: `Сейчас показывается, до ${formatMonthDay(decor.to)} включительно.` }
-    : { on: false, text: `Сейчас не показывается: включится ${formatMonthDay(decor.from)}.` };
+    ? { on: true, text: fill(t.statusUntil, { date: formatMonthDayKey(decor.to, locale, true) }) }
+    : { on: false, text: fill(t.statusFrom, { date: formatMonthDayKey(decor.from, locale) }) };
+}
+
+/** The greeting of the home banner for the preview: before July the year that has come, after it the next one. */
+function previewGreeting(texts: { upcoming: string; happy: string }): string {
+  const now = new Date();
+  return now.getMonth() >= 6
+    ? fill(texts.upcoming, { year: now.getFullYear() + 1 })
+    : fill(texts.happy, { year: now.getFullYear() });
 }
 
 /** Admin -> Оформление: the layers behind the pages of the portal and the New Year set, with a live preview. */
 export function AppearanceAdmin({ initial }: { initial: Appearance }) {
+  const { t: dict, locale } = useAdminI18n();
+  const t = dict.appearance;
+  const portalDict = useI18n().dict;
   const router = useRouter();
   const showToast = useToast();
   const [saved, setSaved] = useState<Appearance>(initial);
@@ -161,7 +135,7 @@ export function AppearanceAdmin({ initial }: { initial: Appearance }) {
   // The preview shows the New Year set whenever it is not switched off, even before its period starts.
   const layers = resolveLayers(value, new Date(), true);
   const ny = value.newYear;
-  const status = newYearStatus(ny);
+  const status = newYearStatus(ny, t, locale);
   const greeting = ny.mode !== "off" && ny.greeting;
 
   const setNewYear = (patch: Partial<NewYearDecor>) =>
@@ -180,17 +154,17 @@ export function AppearanceAdmin({ initial }: { initial: Appearance }) {
       if (!res.ok) {
         setError(
           res.status >= 500
-            ? "Не удалось сохранить: ошибка на сервере. Если портал только что обновили, проверьте, что выполнена миграция базы (таблица SiteSetting)."
-            : (data?.error ?? "Не удалось сохранить")
+            ? t.serverError
+            : (data?.error ?? dict.common.saveFailed)
         );
         return;
       }
       setSaved(data as Appearance);
       setValue(data as Appearance);
-      showToast("Оформление сохранено. Остальные сотрудники увидят его после обновления страницы.", "success");
+      showToast(t.saved, "success");
       router.refresh(); // the background of this very page follows at once
     } catch {
-      setError("Нет связи с сервером");
+      setError(dict.common.networkError);
     } finally {
       setIsSaving(false);
     }
@@ -199,11 +173,8 @@ export function AppearanceAdmin({ initial }: { initial: Appearance }) {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-gray-900">Оформление</h1>
-        <p className="text-sm text-gray-500">
-          Фон страниц портала для всех сотрудников. Слои можно включать по отдельности и сочетать. Сотрудники увидят
-          изменение после обновления страницы.
-        </p>
+        <h1 className="text-xl font-semibold text-gray-900">{t.title}</h1>
+        <p className="text-sm text-gray-500">{t.subtitle}</p>
       </div>
 
       <div className="relative isolate h-64 overflow-hidden rounded-lg border border-gray-200 bg-white">
@@ -221,7 +192,8 @@ export function AppearanceAdmin({ initial }: { initial: Appearance }) {
           {greeting ? (
             <div className="relative space-y-2 overflow-hidden rounded-lg bg-gradient-to-br from-brand-600 to-brand-800 p-3">
               <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/15 px-2 py-0.5 text-[10px] font-medium text-white">
-                <TreePine className="h-3 w-3" aria-hidden="true" />С наступающим Новым годом!
+                <TreePine className="h-3 w-3" aria-hidden="true" />
+                {previewGreeting(portalDict.home.newYear)}
               </span>
               <div className="h-2.5 w-3/5 rounded bg-white/70" />
               <div className="h-2 w-4/5 rounded bg-white/40" />
@@ -243,18 +215,18 @@ export function AppearanceAdmin({ initial }: { initial: Appearance }) {
       </div>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-gray-900">Фон</h2>
+        <h2 className="text-sm font-semibold text-gray-900">{t.background}</h2>
         <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
-          {BACKGROUND.map((option) => (
-            <li key={option.key} className="flex items-center justify-between gap-4 px-4 py-3">
+          {BACKGROUND.map((key) => (
+            <li key={key} className="flex items-center justify-between gap-4 px-4 py-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-gray-900">{option.title}</p>
-                <p className="text-xs text-gray-500">{option.text}</p>
+                <p className="text-sm font-medium text-gray-900">{t.layers[key].title}</p>
+                <p className="text-xs text-gray-500">{t.layers[key].text}</p>
               </div>
               <Switch
-                on={value[option.key]}
-                label={option.title}
-                onChange={(next) => setValue((current) => ({ ...current, [option.key]: next }))}
+                on={value[key]}
+                label={t.layers[key].title}
+                onChange={(next) => setValue((current) => ({ ...current, [key]: next }))}
               />
             </li>
           ))}
@@ -262,31 +234,31 @@ export function AppearanceAdmin({ initial }: { initial: Appearance }) {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-gray-900">Новогоднее оформление</h2>
+        <h2 className="text-sm font-semibold text-gray-900">{t.newYear}</h2>
         <div className="space-y-3 rounded-lg border border-gray-200 bg-white px-4 py-3">
-          <div role="radiogroup" aria-label="Когда показывать" className="inline-flex rounded-lg bg-gray-100 p-1">
+          <div role="radiogroup" aria-label={t.whenToShow} className="inline-flex rounded-lg bg-gray-100 p-1">
             {MODES.map((mode) => (
               <button
-                key={mode.value}
+                key={mode}
                 type="button"
                 role="radio"
-                aria-checked={ny.mode === mode.value}
-                onClick={() => setNewYear({ mode: mode.value })}
+                aria-checked={ny.mode === mode}
+                onClick={() => setNewYear({ mode })}
                 className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                  ny.mode === mode.value ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 hover:text-gray-900"
+                  ny.mode === mode ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 hover:text-gray-900"
                 }`}
               >
-                {mode.label}
+                {t.modes[mode]}
               </button>
             ))}
           </div>
           {ny.mode === "dates" && (
             <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
-              <span>Каждый год с</span>
-              <MonthDayPicker label="Начало" value={ny.from} onChange={(from) => setNewYear({ from })} />
-              <span>по</span>
-              <MonthDayPicker label="Конец" value={ny.to} onChange={(to) => setNewYear({ to })} />
-              <span>включительно</span>
+              <span>{t.everyYearFrom}</span>
+              <MonthDayPicker label={t.start} value={ny.from} onChange={(from) => setNewYear({ from })} />
+              <span>{t.until}</span>
+              <MonthDayPicker label={t.end} value={ny.to} onChange={(to) => setNewYear({ to })} />
+              <span>{t.inclusive}</span>
             </div>
           )}
           <p className={`text-xs ${status.on ? "text-green-700 dark:text-green-400" : "text-gray-500"}`}>{status.text}</p>
@@ -296,26 +268,23 @@ export function AppearanceAdmin({ initial }: { initial: Appearance }) {
             ny.mode === "off" ? "opacity-60" : ""
           }`}
         >
-          {NEW_YEAR.map((option) => (
-            <li key={option.key} className="flex items-center justify-between gap-4 px-4 py-3">
+          {NEW_YEAR.map((key) => (
+            <li key={key} className="flex items-center justify-between gap-4 px-4 py-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-gray-900">{option.title}</p>
-                <p className="text-xs text-gray-500">{option.text}</p>
+                <p className="text-sm font-medium text-gray-900">{t.newYearItems[key].title}</p>
+                <p className="text-xs text-gray-500">{t.newYearItems[key].text}</p>
               </div>
               <Switch
-                on={ny[option.key]}
-                label={option.title}
-                onChange={(next) => setNewYear({ [option.key]: next } as Partial<NewYearDecor>)}
+                on={ny[key]}
+                label={t.newYearItems[key].title}
+                onChange={(next) => setNewYear({ [key]: next } as Partial<NewYearDecor>)}
               />
             </li>
           ))}
         </ul>
       </section>
 
-      <p className="text-xs text-gray-500">
-        Если у сотрудника в системе включено «уменьшение движения», снег не показывается, а свечение, горы, огоньки и
-        шары стоят на месте.
-      </p>
+      <p className="text-xs text-gray-500">{t.reducedMotion}</p>
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
@@ -326,7 +295,7 @@ export function AppearanceAdmin({ initial }: { initial: Appearance }) {
           disabled={isSaving || !isChanged}
           className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
         >
-          {isSaving ? "Сохранение..." : "Сохранить"}
+          {isSaving ? dict.common.saving : dict.common.save}
         </button>
         <button
           type="button"
@@ -337,7 +306,7 @@ export function AppearanceAdmin({ initial }: { initial: Appearance }) {
           disabled={isSaving || !isChanged}
           className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50"
         >
-          Отменить изменения
+          {t.discard}
         </button>
       </div>
     </div>

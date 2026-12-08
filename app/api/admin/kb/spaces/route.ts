@@ -5,6 +5,7 @@ import { kbSpaceCreateSchema } from "@/lib/validations/kb";
 import { departmentPath, employeeNames, loadKbContext } from "@/lib/kb-db";
 import { spaceManagerIds } from "@/lib/kb-access";
 import { logAudit } from "@/lib/audit";
+import { getLocale } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,8 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const session = await requireAdmin();
-    const ctx = await loadKbContext(session);
+    // Department names in the admin's language.
+    const ctx = await loadKbContext(session, getLocale());
     const spaces = await prisma.kbSpace.findMany({
       include: {
         editors: { select: { userId: true, user: { select: { displayName: true } } }, orderBy: { createdAt: "asc" } },

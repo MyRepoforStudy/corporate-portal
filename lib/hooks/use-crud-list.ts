@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
 
 interface Identifiable {
   id: string;
 }
 
 export function useCrudList<T extends Identifiable>(endpoint: string) {
+  const { t } = useAdminI18n();
   const [items, setItems] = useState<T[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +31,7 @@ export function useCrudList<T extends Identifiable>(endpoint: string) {
 
   async function extractError(res: Response): Promise<string> {
     const body = await res.json().catch(() => null);
-    return body?.error ?? "Что-то пошло не так";
+    return body?.error ?? t.common.somethingWrong;
   }
 
   async function create(data: unknown): Promise<string | null> {

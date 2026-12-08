@@ -1,13 +1,9 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
 
-const ACTION_OPTIONS = [
-  { value: "CREATE", label: "Создание" },
-  { value: "UPDATE", label: "Изменение" },
-  { value: "DELETE", label: "Удаление" },
-  { value: "EXPORT", label: "Выгрузка" },
-];
+const ACTION_OPTIONS = ["CREATE", "UPDATE", "DELETE", "EXPORT"] as const;
 
 export function AuditLogFilters({
   entityTypes,
@@ -16,7 +12,12 @@ export function AuditLogFilters({
   entityTypes: string[];
   actors: { id: string; displayName: string }[];
 }) {
+  const { t, locale } = useAdminI18n();
   const router = useRouter();
+  const entityNames: Record<string, string> = t.audit.entities;
+  const sections = entityTypes
+    .map((type) => ({ type, label: entityNames[type] ?? type }))
+    .sort((a, b) => a.label.localeCompare(b.label, locale));
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -37,45 +38,45 @@ export function AuditLogFilters({
   return (
     <div className="flex flex-wrap items-end gap-3">
       <div>
-        <label className="mb-1 block text-xs text-gray-500">Действие</label>
+        <label className="mb-1 block text-xs text-gray-500">{t.audit.action}</label>
         <select
           value={searchParams.get("action") ?? ""}
           onChange={(e) => updateParam("action", e.target.value)}
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
         >
-          <option value="">Все действия</option>
-          {ACTION_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
+          <option value="">{t.audit.allActions}</option>
+          {ACTION_OPTIONS.map((action) => (
+            <option key={action} value={action}>
+              {t.audit.actions[action]}
             </option>
           ))}
         </select>
       </div>
 
       <div>
-        <label className="mb-1 block text-xs text-gray-500">Раздел</label>
+        <label className="mb-1 block text-xs text-gray-500">{t.audit.section}</label>
         <select
           value={searchParams.get("entityType") ?? ""}
           onChange={(e) => updateParam("entityType", e.target.value)}
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
         >
-          <option value="">Все разделы</option>
-          {entityTypes.map((type) => (
+          <option value="">{t.audit.allSections}</option>
+          {sections.map(({ type, label }) => (
             <option key={type} value={type}>
-              {type}
+              {label}
             </option>
           ))}
         </select>
       </div>
 
       <div>
-        <label className="mb-1 block text-xs text-gray-500">Пользователь</label>
+        <label className="mb-1 block text-xs text-gray-500">{t.audit.user}</label>
         <select
           value={searchParams.get("actorId") ?? ""}
           onChange={(e) => updateParam("actorId", e.target.value)}
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
         >
-          <option value="">Все пользователи</option>
+          <option value="">{t.audit.allUsers}</option>
           {actors.map((actor) => (
             <option key={actor.id} value={actor.id}>
               {actor.displayName}
@@ -85,7 +86,7 @@ export function AuditLogFilters({
       </div>
 
       <div>
-        <label className="mb-1 block text-xs text-gray-500">С</label>
+        <label className="mb-1 block text-xs text-gray-500">{t.audit.from}</label>
         <input
           type="date"
           value={searchParams.get("from") ?? ""}
@@ -95,7 +96,7 @@ export function AuditLogFilters({
       </div>
 
       <div>
-        <label className="mb-1 block text-xs text-gray-500">По</label>
+        <label className="mb-1 block text-xs text-gray-500">{t.audit.to}</label>
         <input
           type="date"
           value={searchParams.get("to") ?? ""}
@@ -110,7 +111,7 @@ export function AuditLogFilters({
           onClick={() => router.push(pathname)}
           className="rounded-md px-3 py-2 text-sm text-gray-600 hover:bg-gray-100"
         >
-          Сбросить
+          {t.audit.reset}
         </button>
       )}
     </div>

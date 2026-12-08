@@ -7,6 +7,7 @@ import { getLocale, getDictionary } from "@/lib/i18n";
 import { formatDateLong, formatFileSize } from "@/lib/i18n/format";
 import { kbFileUrl } from "@/lib/kb";
 import { loadKbContext, loadPage, loadSpaces } from "@/lib/kb-db";
+import { localize } from "@/lib/i18n/content";
 import { KbAccessBadge, KbDraftBadge, KbTree, treeItems } from "@/components/kb/kb-tree";
 import { kbFileIcon } from "@/components/kb/file-icon";
 import { RichText } from "@/components/about/rich-text";
@@ -18,10 +19,14 @@ export default async function KbArticlePage({ params }: { params: { pageId: stri
   const session = await getServerSession(authOptions);
   const locale = getLocale();
   const dict = getDictionary(locale).kb;
-  const ctx = await loadKbContext(session!);
+  const ctx = await loadKbContext(session!, locale);
   const found = await loadPage(ctx, params.pageId);
   if (!found) notFound();
-  const { page, section, space, rights } = found;
+  const { space, rights } = found;
+  // The title, the text and the name of the section in the reader's language where they are translated.
+  const page = localize(found.page, ["title", "content"], locale);
+  const section = localize(found.section, ["title"], locale);
+  const spaceName = ctx.depts.get(space.departmentId)?.name ?? space.department.name;
   const spaces = await loadSpaces(ctx, { withPages: false });
   const attachments = page.files.filter((file) => !file.isImage);
 
@@ -38,7 +43,7 @@ export default async function KbArticlePage({ params }: { params: { pageId: stri
         <article className="min-w-0 rounded-lg border border-gray-200 bg-white p-6">
           <nav aria-label="breadcrumbs" className="mb-3 flex flex-wrap items-center gap-1 text-xs text-gray-500">
             <Link href={`/kb/${space.id}`} className="hover:text-brand-700 hover:underline">
-              {space.department.name}
+              {spaceName}
             </Link>
             <ChevronRight className="h-3 w-3" aria-hidden="true" />
             <span>{section.title}</span>

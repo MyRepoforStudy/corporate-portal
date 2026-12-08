@@ -5,6 +5,8 @@ import { aboutFileSchema } from "@/lib/validations/about";
 import { planAboutImport } from "@/lib/about";
 import { saveAboutImport } from "@/lib/about-db";
 import { logAudit } from "@/lib/audit";
+import { getLocale } from "@/lib/i18n";
+import { translateApiMessage } from "@/lib/i18n/api-messages";
 
 export async function POST(request: NextRequest) {
   try {
@@ -43,7 +45,14 @@ export async function POST(request: NextRequest) {
         `без изменений ${outcome.unchanged}, ошибок ${outcome.errors.length}`,
     });
 
-    return NextResponse.json(outcome);
+    const locale = getLocale();
+    return NextResponse.json({
+      ...outcome,
+      errors: outcome.errors.map((item) => ({
+        where: translateApiMessage(item.where, locale),
+        message: translateApiMessage(item.message, locale),
+      })),
+    });
   } catch (error) {
     return handleApiError(error);
   }

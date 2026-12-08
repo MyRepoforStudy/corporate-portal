@@ -5,6 +5,7 @@ import { ProfileForm } from "@/components/profile/profile-form";
 import { getLocale, getDictionary } from "@/lib/i18n";
 import { formatDateLong, formatTenure } from "@/lib/i18n/format";
 import { getProfileTeam } from "@/lib/profile-team";
+import { localizeStaff } from "@/lib/i18n/content";
 import { tenureSince } from "@/lib/tenure";
 
 export const dynamic = "force-dynamic";
@@ -20,11 +21,12 @@ export default async function ProfilePage() {
     },
   });
 
-  const { employee, ...account } = user;
+  const { employee: employeeRow, ...account } = user;
   const locale = getLocale();
+  const employee = employeeRow ? localizeStaff(employeeRow, locale) : null;
   const dict = getDictionary(locale);
 
-  const team = employee ? await getProfileTeam(employee.id, employee.departmentId) : null;
+  const team = employee ? await getProfileTeam(employee.id, employee.departmentId, locale) : null;
   const hired = employee?.hireDate ? tenureSince(employee.hireDate) : null;
   const tenure =
     employee?.hireDate && hired

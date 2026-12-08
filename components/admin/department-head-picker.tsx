@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
 
 export interface EmployeeOption {
   id: string;
@@ -12,12 +13,13 @@ export interface EmployeeOption {
 export function DepartmentHeadPicker({
   value,
   onChange,
-  placeholder = "Введите имя сотрудника...",
+  placeholder,
 }: {
   value: EmployeeOption | null;
   onChange: (employee: EmployeeOption | null) => void;
   placeholder?: string;
 }) {
+  const { t } = useAdminI18n();
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<EmployeeOption[]>([]);
 
@@ -51,7 +53,7 @@ export function DepartmentHeadPicker({
         <button
           type="button"
           onClick={() => onChange(null)}
-          aria-label="Убрать"
+          aria-label={t.common.remove}
           className="shrink-0 text-gray-400 hover:text-gray-600"
         >
           <X className="h-4 w-4" aria-hidden="true" />
@@ -66,7 +68,7 @@ export function DepartmentHeadPicker({
         type="text"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t.common.typeEmployeeName}
         className="w-full rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
       />
       {suggestions.length > 0 && (

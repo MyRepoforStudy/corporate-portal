@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import type { Role } from "@prisma/client";
+import { fill } from "@/lib/i18n/format";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
 
 interface UserRow {
   id: string;
@@ -18,6 +20,7 @@ interface UserRow {
 const normalize = (text: string) => text.toLowerCase().replace(/ё/g, "е");
 
 export function UsersAdmin() {
+  const { t } = useAdminI18n();
   const [users, setUsers] = useState<UserRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +50,7 @@ export function UsersAdmin() {
       load();
     } else {
       const body = await res.json().catch(() => null);
-      setError(body?.error ?? "Не удалось изменить роль");
+      setError(body?.error ?? t.users.roleChangeFailed);
     }
   }
 
@@ -62,7 +65,7 @@ export function UsersAdmin() {
       load();
     } else {
       const body = await res.json().catch(() => null);
-      setError(body?.error ?? "Не удалось изменить право бронирования");
+      setError(body?.error ?? t.users.bookingChangeFailed);
     }
   }
 
@@ -78,10 +81,8 @@ export function UsersAdmin() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold text-gray-900">Пользователи</h1>
-      <p className="text-sm text-gray-500">
-        Список формируется автоматически при первом входе через LDAP. Роль назначается вручную.
-      </p>
+      <h1 className="text-xl font-semibold text-gray-900">{t.users.title}</h1>
+      <p className="text-sm text-gray-500">{t.users.subtitle}</p>
 
       <div className="relative max-w-md">
         <Search
@@ -92,8 +93,8 @@ export function UsersAdmin() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Поиск: имя, e-mail или логин"
-          aria-label="Поиск пользователей"
+          placeholder={t.users.search}
+          aria-label={t.users.searchLabel}
           className="w-full rounded-md border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-900"
         />
       </div>
@@ -101,16 +102,16 @@ export function UsersAdmin() {
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       {isLoading ? (
-        <p className="text-sm text-gray-500">Загрузка...</p>
+        <p className="text-sm text-gray-500">{t.common.loading}</p>
       ) : (
         <>
           {words.length > 0 && (
             <p className="text-xs text-gray-500">
-              Найдено: {visible.length} из {users.length}
+              {fill(t.users.found, { n: visible.length, total: users.length })}
             </p>
           )}
           {visible.length === 0 ? (
-            <p className="text-sm text-gray-500">{users.length === 0 ? "Пользователей пока нет." : "Никого не найдено."}</p>
+            <p className="text-sm text-gray-500">{users.length === 0 ? t.users.none : t.users.nobodyFound}</p>
           ) : (
             <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
               {visible.map((user) => (
@@ -118,7 +119,7 @@ export function UsersAdmin() {
                   <div>
                     <p className="text-sm font-medium text-gray-900">{user.displayName}</p>
                     <p className="text-xs text-gray-500">
-                      {user.email} · логин: {user.ldapUid}
+                      {user.email} · {fill(t.users.login, { login: user.ldapUid })}
                     </p>
                   </div>
                   <div className="flex items-center gap-4">
@@ -127,20 +128,20 @@ export function UsersAdmin() {
                         type="checkbox"
                         checked={user.role === "ADMIN" || user.canBookRooms}
                         disabled={user.role === "ADMIN"}
-                        title={user.role === "ADMIN" ? "Администратор всегда может бронировать" : undefined}
+                        title={user.role === "ADMIN" ? t.users.adminAlwaysBooks : undefined}
                         onChange={(e) => handleBookingPermissionChange(user.id, e.target.checked)}
                         className="h-4 w-4 rounded border-gray-300"
                       />
-                      Бронирование
+                      {t.users.booking}
                     </label>
                     <select
                       value={user.role}
                       onChange={(e) => handleRoleChange(user.id, e.target.value as Role)}
                       className="rounded-md border border-gray-300 bg-white text-gray-900 px-2 py-1.5 text-sm"
                     >
-                      <option value="EMPLOYEE">Сотрудник</option>
-                      <option value="HR">HR</option>
-                      <option value="ADMIN">Администратор</option>
+                      <option value="EMPLOYEE">{t.users.roles.EMPLOYEE}</option>
+                      <option value="HR">{t.users.roles.HR}</option>
+                      <option value="ADMIN">{t.users.roles.ADMIN}</option>
                     </select>
                   </div>
                 </div>

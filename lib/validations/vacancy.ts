@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { translationsSchema } from "@/lib/validations/translations";
 
 /** "YYYY-MM-DD" from a date input -> that day (00:00 UTC, like the other dates of the portal); "" -> no deadline. */
 const optionalDay = z
@@ -41,6 +42,8 @@ export const jobPostingSchema = z.object({
     .or(z.literal(""))
     .transform((value) => value || null),
   isOpen: z.boolean().default(true),
+  // title, location and description in Kazakh and Korean. Missing = leave the stored ones (opening / closing).
+  translations: translationsSchema({ title: 150, location: 150, description: 20000 }),
 });
 
 export type JobPostingInput = z.infer<typeof jobPostingSchema>;

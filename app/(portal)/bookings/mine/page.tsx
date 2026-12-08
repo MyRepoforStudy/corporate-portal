@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getLocale, getDictionary } from "@/lib/i18n";
+import { localizeRoom } from "@/lib/i18n/content";
 import { MyBookingsList } from "@/components/bookings/my-bookings-list";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export default async function MyBookingsPage() {
   const locale = getLocale();
   const dict = getDictionary(locale);
 
-  const [bookings, rooms] = await Promise.all([
+  const [bookingRows, roomRows] = await Promise.all([
     prisma.booking.findMany({
       where: {
         OR: [{ organizerId: userId }, { participants: { some: { id: userId } } }],
@@ -27,6 +28,9 @@ export default async function MyBookingsPage() {
     }),
     prisma.room.findMany({ where: { isActive: true }, orderBy: [{ floor: "asc" }, { name: "asc" }] }),
   ]);
+
+  const bookings = bookingRows.map((booking) => ({ ...booking, room: localizeRoom(booking.room, locale) }));
+  const rooms = roomRows.map((room) => localizeRoom(room, locale));
 
   const now = new Date();
   const upcoming = bookings

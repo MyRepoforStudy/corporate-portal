@@ -3,18 +3,21 @@
 import { createPortal } from "react-dom";
 import { User, X } from "lucide-react";
 import { useModalClose } from "@/lib/hooks/use-modal-close";
+import { useI18n } from "@/components/i18n-provider";
 
 /** The photo over the whole page. It goes straight into <body>: inside a parent with a transform, a filter or a
  * kept animation (the side panel of the org chart, a modal) a fixed overlay would be trapped in that parent. */
 export function PhotoLightbox({
   src,
   onClose,
-  closeLabel = "Закрыть",
+  closeLabel,
 }: {
   src: string;
   onClose: () => void;
+  /** Default: "Закрыть" in the reader's language. */
   closeLabel?: string;
 }) {
+  const common = useI18n().dict.common;
   const { closing, close } = useModalClose(onClose);
 
   if (typeof document === "undefined") return null;
@@ -26,7 +29,7 @@ export function PhotoLightbox({
       <button
         type="button"
         onClick={close}
-        aria-label={closeLabel}
+        aria-label={closeLabel ?? common.close}
         className="absolute right-4 top-4 text-white/80 hover:text-white"
       >
         <X className="h-6 w-6" aria-hidden="true" />
@@ -54,8 +57,8 @@ export function ClickablePhoto({
   isOpen,
   onOpen,
   onClose,
-  openLabel = "Открыть фото",
-  closeLabel = "Закрыть",
+  openLabel,
+  closeLabel,
 }: {
   src: string | null;
   size: number;
@@ -67,6 +70,7 @@ export function ClickablePhoto({
   openLabel?: string;
   closeLabel?: string;
 }) {
+  const common = useI18n().dict.common;
   const style = { width: size, height: size, ...extraStyle };
 
   if (!src) {
@@ -85,7 +89,7 @@ export function ClickablePhoto({
       <div
         role="button"
         tabIndex={0}
-        aria-label={openLabel}
+        aria-label={openLabel ?? common.openPhoto}
         onClick={(e) => {
           e.stopPropagation();
           onOpen();

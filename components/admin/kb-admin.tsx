@@ -3,22 +3,23 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { UserCog } from "lucide-react";
+import { fill, formatCount } from "@/lib/i18n/format";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
 import { EditorsDialog } from "@/components/kb/kb-space-tools";
-import { pagesCountRu } from "@/lib/kb";
 import {
   captionClass,
   dangerButton,
   errorClass,
-  errorText,
   inputClass,
   linkButton,
   primaryButton,
-  send,
+  useKbApi,
 } from "@/components/kb/kb-client";
 
 interface SpaceRow {
   id: string;
   departmentId: string;
+  /** Department names in the admin's language, from the top down. */
   path: string[];
   description: string | null;
   managers: string[];
@@ -35,6 +36,9 @@ interface DepartmentRow {
 
 /** Admin -> База знаний: create and remove the departments' spaces, name their editors. The contents stay theirs. */
 export function KbAdmin() {
+  const { t: admin, locale } = useAdminI18n();
+  const t = admin.kb;
+  const { send, errorText } = useKbApi();
   const [spaces, setSpaces] = useState<SpaceRow[]>([]);
   const [departments, setDepartments] = useState<DepartmentRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,6 +50,7 @@ export function KbAdmin() {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<SpaceRow | null>(null);
 
+  // errorText changes identity with every render: the first load must not wait for it.
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/kb/spaces").catch(() => null);
     if (res?.ok) {
@@ -57,6 +62,7 @@ export function KbAdmin() {
       setLoadError(await errorText(res));
     }
     setLoading(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -69,7 +75,7 @@ export function KbAdmin() {
     event.preventDefault();
     setFormError(null);
     if (!departmentId) {
-      setFormError("Выберите подразделение");
+      setFormError(t.chooseDepartment);
       return;
     }
     setBusy(true);
@@ -88,12 +94,10 @@ export function KbAdmin() {
     setListError(null);
     const name = space.path[space.path.length - 1];
     if (space.sections > 0) {
-      setListError(
-        `В пространстве «${name}» есть разделы (${space.sections}). Удалить можно только пустое пространство: сначала его редакторы удаляют разделы.`
-      );
+      setListError(fill(t.hasSections, { name, n: space.sections }));
       return;
     }
-    if (!confirm(`Удалить пространство «${name}»?`)) return;
+    if (!confirm(fill(t.confirmDelete, { name }))) return;
     const result = await send("DELETE", `/api/admin/kb/spaces/${space.id}`);
     if (result.error) setListError(result.error);
     await load();
@@ -103,27 +107,23 @@ export function KbAdmin() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold text-gray-900">База знаний</h1>
-          <p className="text-sm text-gray-500">
-            Пространства подразделений для инструкций и регламентов. Здесь их создают и назначают редакторов; пишут в
-            них и решают, кому открыт каждый раздел, руководители подразделений и редакторы. Закрытые разделы чужих
-            подразделений администратор не видит — только если назначит себя редактором (это попадёт в журнал).
-          </p>
+          <h1 className="text-xl font-semibold text-gray-900">{t.title}</h1>
+          <p className="text-sm text-gray-500">{t.subtitle}</p>
         </div>
         <Link href="/kb" className="shrink-0 text-sm text-brand-700 hover:underline dark:text-brand-300">
-          Открыть базу знаний →
+          {t.openKb}
         </Link>
       </div>
 
       {loadError && <p className={errorClass}>{loadError}</p>}
 
       <form onSubmit={create} className="space-y-3 rounded-lg border border-gray-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-gray-900">Новое пространство</h2>
+        <h2 className="text-sm font-semibold text-gray-900">{t.newSpace}</h2>
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] lg:items-end">
           <label className="block">
-            <span className={captionClass}>Подразделение (любого уровня)</span>
+            <span className={captionClass}>{t.department}</span>
             <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className={inputClass}>
-              <option value="">— выберите —</option>
+              <option value="">{t.choose}</option>
               {free.map((department) => (
                 <option key={department.id} value={department.id}>
                   {department.path.join(" › ")}
@@ -132,7 +132,7 @@ export function KbAdmin() {
             </select>
           </label>
           <label className="block">
-            <span className={captionClass}>Описание (необязательно)</span>
+            <span className={captionClass}>{t.descriptionOptional}</span>
             <input
               value={description}
               onChange={(event) => setDescription(event.target.value)}
@@ -141,23 +141,20 @@ export function KbAdmin() {
             />
           </label>
           <button type="submit" disabled={busy} className={`${primaryButton} whitespace-nowrap`}>
-            {busy ? "Создание..." : "Создать"}
+            {busy ? admin.common.creating : admin.common.create}
           </button>
         </div>
-        <p className="text-xs text-gray-500">
-          Руководитель подразделения (из «Админ → Отделы») и руководители подразделений выше сразу могут писать в
-          пространстве и назначать редакторов. Если руководитель не указан, назначьте редакторов здесь.
-        </p>
+        <p className="text-xs text-gray-500">{t.managersHint}</p>
         {formError && <p className={errorClass}>{formError}</p>}
       </form>
 
       <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-gray-900">Пространства: {spaces.length}</h2>
+        <h2 className="text-sm font-semibold text-gray-900">{fill(t.spacesCount, { n: spaces.length })}</h2>
         {listError && <p className={errorClass}>{listError}</p>}
         {loading ? (
-          <p className="text-sm text-gray-500">Загрузка...</p>
+          <p className="text-sm text-gray-500">{admin.common.loading}</p>
         ) : spaces.length === 0 ? (
-          <p className="text-sm text-gray-500">Пространств пока нет.</p>
+          <p className="text-sm text-gray-500">{t.noSpaces}</p>
         ) : (
           <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
             {spaces.map((space) => (
@@ -168,25 +165,30 @@ export function KbAdmin() {
                   )}
                   <p className="text-sm font-medium text-gray-900">{space.path[space.path.length - 1]}</p>
                   <p className="text-xs text-gray-500">
-                    Разделов: {space.sections} · {pagesCountRu(space.pages)}
+                    {fill(t.sectionsCount, { n: space.sections })} · {formatCount(space.pages, t.pagesForms, locale)}
                   </p>
                   <p className="mt-1 text-xs text-gray-600">
-                    Руководители: {space.managers.length > 0 ? space.managers.join(", ") : "не указаны"}
+                    {fill(t.managers, {
+                      names: space.managers.length > 0 ? space.managers.join(", ") : t.managersNotSet,
+                    })}
                   </p>
                   <p className="text-xs text-gray-600">
-                    Редакторы: {space.editors.length > 0 ? space.editors.map((editor) => editor.name).join(", ") : "нет"}
+                    {fill(t.editors, {
+                      names:
+                        space.editors.length > 0 ? space.editors.map((editor) => editor.name).join(", ") : t.editorsNone,
+                    })}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <Link href={`/kb/${space.id}`} className={linkButton}>
-                    Открыть
+                    {admin.common.open}
                   </Link>
                   <button type="button" onClick={() => setEditing(space)} className={`${linkButton} inline-flex items-center gap-1`}>
                     <UserCog className="h-3.5 w-3.5" aria-hidden="true" />
-                    Редакторы
+                    {t.editorsButton}
                   </button>
                   <button type="button" onClick={() => remove(space)} className={dangerButton}>
-                    Удалить
+                    {admin.common.delete}
                   </button>
                 </div>
               </div>

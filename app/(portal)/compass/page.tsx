@@ -13,6 +13,7 @@ import { AppearScope } from "@/components/ui/appear-scope";
 import { daysSince } from "@/lib/tenure";
 import { getCompassHelp, legacyHelpDepartments } from "@/lib/compass-help-db";
 import { findManager } from "@/lib/compass-manager";
+import { localize, localizeStaff, pickText } from "@/lib/i18n/content";
 
 export const dynamic = "force-dynamic";
 
@@ -28,9 +29,10 @@ export default async function CompassPage() {
     },
   });
 
-  const employee = user.employee;
+  // Positions, department names and what HR typed (tips, FAQ, links, help cards) in the reader's language.
+  const employee = localizeStaff(user.employee, locale);
 
-  const [colleagues, helpSettings, manager, resourceLinks, tips, faqItems] = await Promise.all([
+  const [colleagueRows, helpSettings, managerRow, resourceRows, tipRows, faqRows] = await Promise.all([
     employee
       ? prisma.employee.findMany({
           where: { departmentId: employee.departmentId, id: { not: employee.id } },
@@ -45,6 +47,11 @@ export default async function CompassPage() {
     prisma.compassTip.findMany({ orderBy: [{ order: "asc" }, { createdAt: "asc" }] }),
     prisma.faqItem.findMany({ orderBy: [{ order: "asc" }, { createdAt: "asc" }] }),
   ]);
+  const colleagues = colleagueRows.map((colleague) => localizeStaff(colleague, locale));
+  const manager = localizeStaff(managerRow, locale);
+  const resourceLinks = resourceRows.map((link) => localize(link, ["title", "description"], locale));
+  const tips = tipRows.map((tip) => localize(tip, ["title", "content"], locale));
+  const faqItems = faqRows.map((item) => localize(item, ["question", "answer"], locale));
 
   // "Тебе помогут": the cards set in Admin -> Компас новичка; until they are saved - HR and IT found by department
   // name, as before. "Ваш руководитель" is always automatic (see lib/compass-manager.ts).
@@ -59,12 +66,12 @@ export default async function CompassPage() {
     const people = ids.length
       ? await prisma.employee.findMany({ where: { id: { in: ids } }, include: { position: true } })
       : [];
-    const byId = new Map(people.map((person) => [person.id, person]));
+    const byId = new Map(people.map((person) => [person.id, localizeStaff(person, locale)]));
     helpContacts = helpSettings.cards
       .map((card) => ({
-        label: card.title,
+        label: pickText(card.translations, "title", card.title, locale),
         employee: card.employeeId ? byId.get(card.employeeId) ?? null : null,
-        text: card.text,
+        text: pickText(card.translations, "text", card.text, locale),
         email: card.email,
         phone: card.phone,
       }))
@@ -74,8 +81,8 @@ export default async function CompassPage() {
   } else {
     const { hrHead, itHead } = await legacyHelpDepartments();
     helpContacts = [
-      { label: dict.compass.helpHrLabel, employee: hrHead, fallbackText: dict.compass.helpHrFallback },
-      { label: dict.compass.helpItLabel, employee: itHead, fallbackText: dict.compass.helpItFallback },
+      { label: dict.compass.helpHrLabel, employee: localizeStaff(hrHead, locale), fallbackText: dict.compass.helpHrFallback },
+      { label: dict.compass.helpItLabel, employee: localizeStaff(itHead, locale), fallbackText: dict.compass.helpItFallback },
       managerContact,
     ];
   }

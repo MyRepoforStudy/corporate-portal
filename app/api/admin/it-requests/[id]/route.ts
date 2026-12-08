@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin, handleApiError } from "@/lib/rbac";
+import { apiErrorResponse, requireAdmin, handleApiError } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
 import { notifyUser } from "@/lib/notifications";
 
@@ -12,7 +12,7 @@ export async function PATCH(
     const session = await requireAdmin();
     const body = await request.json();
     if (body.status !== "OPEN" && body.status !== "RESOLVED") {
-      return NextResponse.json({ error: "Некорректный статус" }, { status: 400 });
+      return apiErrorResponse(400, "Некорректный статус");
     }
 
     const itRequest = await prisma.itRequest.update({

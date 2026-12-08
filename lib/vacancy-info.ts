@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { VACANCY_INFO_ICONS, VACANCY_INFO_LIMITS as L, type VacancyInfo } from "@/lib/vacancy-info-types";
+import { translationsSchema } from "@/lib/validations/translations";
 
 // The checks of the "work at BNK" block (Admin -> Вакансии). Pure (no database), so it can be tested on its own.
 
@@ -9,6 +10,7 @@ const itemSchema = z.object({
   icon: z.enum(VACANCY_INFO_ICONS, { errorMap: () => ({ message: "Выберите значок" }) }),
   title: z.string().trim().min(1, "Укажите заголовок пункта").max(L.title, `Заголовок — не длиннее ${L.title} символов`),
   text: z.string().trim().min(1, "Напишите текст пункта").max(L.text, `Текст — не длиннее ${L.text} символов`),
+  translations: translationsSchema({ title: L.title, text: L.text }),
 });
 
 const groupSchema = z.object({
@@ -17,12 +19,14 @@ const groupSchema = z.object({
     .array(itemSchema)
     .min(1, "В группе нужен хотя бы один пункт")
     .max(L.items, `Не больше ${L.items} пунктов в группе`),
+  translations: translationsSchema({ title: L.title }),
 });
 
 export const vacancyInfoSchema = z.object({
   show: z.boolean(),
   intro: z.string().trim().max(L.intro, `Вводная фраза — не длиннее ${L.intro} символов`),
   groups: z.array(groupSchema).max(L.groups, `Не больше ${L.groups} групп`),
+  translations: translationsSchema({ intro: L.intro }),
 });
 
 /** What is stored; null when there is nothing usable (then the default text is shown). */

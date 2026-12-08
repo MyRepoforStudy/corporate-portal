@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError, requireSession } from "@/lib/rbac";
+import { getLocale } from "@/lib/i18n";
+import { pickText } from "@/lib/i18n/content";
 
 export const dynamic = "force-dynamic";
 
@@ -21,16 +23,19 @@ export async function GET(request: NextRequest) {
       select: {
         id: true,
         displayName: true,
-        employee: { select: { fullName: true, department: { select: { name: true } } } },
+        employee: { select: { fullName: true, department: { select: { name: true, translations: true } } } },
       },
       orderBy: { displayName: "asc" },
       take: 10,
     });
+    const locale = getLocale();
     return NextResponse.json({
       users: users.map((user) => ({
         id: user.id,
         name: user.employee?.fullName ?? user.displayName,
-        department: user.employee?.department.name ?? null,
+        department: user.employee
+          ? pickText(user.employee.department.translations, "name", user.employee.department.name, locale)
+          : null,
       })),
     });
   } catch (error) {

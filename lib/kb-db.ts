@@ -4,6 +4,9 @@ import type { Session } from "next-auth";
 import { prisma } from "@/lib/prisma";
 import { ApiError, requireSession } from "@/lib/rbac";
 import type { KbAccessLevel } from "@/lib/kb";
+import type { Locale } from "@/lib/i18n";
+import { pickText, readTranslations, type Translations } from "@/lib/i18n/content";
+import { localizeDepartment } from "@/lib/i18n/department";
 import {
   canReadPage,
   canReadSection,
@@ -25,33 +28,51 @@ export interface KbDeptInfo extends KbDept {
 export interface KbContext {
   session: Session;
   viewer: KbViewer;
+  /** Department names in the reader's language (the icon is resolved from the Russian name first). */
   depts: Map<string, KbDeptInfo>;
+  /** The reader's language: names, titles and texts are given in it where they are translated. */
+  locale: Locale;
 }
 
 /** Who is reading and the department tree. The role is read from the database, not trusted off the session. */
-export async function loadKbContext(session: Session): Promise<KbContext> {
+export async function loadKbContext(session: Session, locale: Locale = "ru"): Promise<KbContext> {
   const [user, departments] = await Promise.all([
     prisma.user.findUnique({
       where: { id: session.user.id },
       select: { id: true, role: true, employeeId: true, employee: { select: { departmentId: true } } },
     }),
     prisma.department.findMany({
-      select: { id: true, parentId: true, headEmployeeId: true, name: true, order: true, icon: true },
+      select: { id: true, parentId: true, headEmployeeId: true, name: true, order: true, icon: true, translations: true },
     }),
   ]);
   if (!user) throw new ApiError(401, "Unauthorized");
-  const depts = new Map(departments.map((department) => [department.id, department]));
+  const depts = new Map<string, KbDeptInfo>(
+    departments.map((row) => {
+      const department = localizeDepartment(row, locale);
+      return [
+        department.id,
+        {
+          id: department.id,
+          parentId: department.parentId,
+          headEmployeeId: department.headEmployeeId,
+          name: department.name,
+          order: department.order,
+          icon: department.icon,
+        },
+      ];
+    })
+  );
   const viewer = makeViewer(depts, {
     id: user.id,
     role: user.role,
     employeeId: user.employeeId,
     departmentId: user.employee?.departmentId ?? null,
   });
-  return { session, viewer, depts };
+  return { session, viewer, depts, locale };
 }
 
-export async function requireKbContext(): Promise<KbContext> {
-  return loadKbContext(await requireSession());
+export async function requireKbContext(locale: Locale = "ru"): Promise<KbContext> {
+  return loadKbContext(await requireSession(), locale);
 }
 
 /** Names from the top department down to this one: ["Правление", "Департамент IT", "Отдел поддержки"]. */
@@ -82,8 +103,11 @@ export interface KbPageItem {
 
 export interface KbSectionView {
   id: string;
+  /** In the reader's language. */
   title: string;
   description: string | null;
+  /** The Russian texts and their translations as stored: only for the space's editors and managers (the edit form). */
+  source: { title: string; description: string | null; translations: Translations } | null;
   order: number;
   access: KbAccessLevel;
   /** Only for the space's editors and managers (the edit form); empty for readers. */
@@ -95,9 +119,12 @@ export interface KbSectionView {
 export interface KbSpaceView {
   id: string;
   departmentId: string;
+  /** In the reader's language. */
   name: string;
   icon: string | null;
   description: string | null;
+  /** The Russian description and its translations as stored: only for the space's editors and managers. */
+  source: { description: string | null; translations: Translations } | null;
   /** The nearest space above this one in the org chart, for the tree on the left. */
   parentSpaceId: string | null;
   depth: number;
@@ -124,7 +151,7 @@ export async function loadSpaces(ctx: KbContext, options: { withPages?: boolean 
           ? {
               pages: {
                 orderBy: [{ order: "asc" }, { title: "asc" }],
-                select: { id: true, title: true, isPublished: true, order: true, updatedAt: true },
+                select: { id: true, title: true, isPublished: true, order: true, updatedAt: true, translations: true },
               },
             }
           : undefined,
@@ -150,25 +177,40 @@ export async function loadSpaces(ctx: KbContext, options: { withPages?: boolean 
     for (const section of space.sections) {
       const access = { access: section.access, allowedDepartmentIds: section.allowedDepartmentIds, allowedUserIds: section.allowedUserIds };
       if (!canReadSection(ctx.viewer, access, space.departmentId, rights)) continue;
-      const pages = "pages" in section ? (section.pages as KbPageItem[]) : [];
+      const pages = "pages" in section ? (section.pages as (KbPageItem & { translations: unknown })[]) : [];
       sections.push({
         id: section.id,
-        title: section.title,
-        description: section.description,
+        title: pickText(section.translations, "title", section.title, ctx.locale),
+        description: pickText(section.translations, "description", section.description, ctx.locale),
+        source: rights.canEdit
+          ? { title: section.title, description: section.description, translations: readTranslations(section.translations) }
+          : null,
         order: section.order,
         access: section.access,
         allowedDepartmentIds: rights.canEdit ? section.allowedDepartmentIds : [],
         allowedUserIds: rights.canEdit ? section.allowedUserIds : [],
-        pages: pages.filter((page) => page.isPublished || rights.canEdit),
+        pages: pages
+          .filter((page) => page.isPublished || rights.canEdit)
+          .map((page) => ({
+            id: page.id,
+            title: pickText(page.translations, "title", page.title, ctx.locale),
+            isPublished: page.isPublished,
+            order: page.order,
+            updatedAt: page.updatedAt,
+          })),
       });
     }
 
+    const dept = ctx.depts.get(space.departmentId);
     return {
       id: space.id,
       departmentId: space.departmentId,
-      name: space.department.name,
-      icon: space.department.icon,
-      description: space.description,
+      name: dept?.name ?? space.department.name,
+      icon: dept ? dept.icon : space.department.icon,
+      description: pickText(space.translations, "description", space.description, ctx.locale),
+      source: rights.canEdit
+        ? { description: space.description, translations: readTranslations(space.translations) }
+        : null,
       parentSpaceId,
       depth,
       rights,
@@ -266,7 +308,15 @@ export async function requireSectionEditor(sectionId: string) {
 export async function requirePageEditor(pageId: string) {
   const page = await prisma.kbPage.findUnique({
     where: { id: pageId },
-    select: { id: true, title: true, content: true, isPublished: true, sectionId: true, section: { select: { spaceId: true } } },
+    select: {
+      id: true,
+      title: true,
+      content: true,
+      translations: true,
+      isPublished: true,
+      sectionId: true,
+      section: { select: { spaceId: true } },
+    },
   });
   if (!page) throw new ApiError(404, "Страница не найдена");
   return { ...(await requireSpaceEditor(page.section.spaceId)), page };
@@ -286,9 +336,18 @@ export async function searchKbPages(ctx: KbContext, q: string, take = 5) {
       OR: [{ title: { contains: q, mode: "insensitive" } }, { content: { contains: q, mode: "insensitive" } }],
       AND: [{ OR: [{ isPublished: true }, { sectionId: { in: editable } }] }],
     },
-    select: { id: true, title: true, section: { select: { space: { select: { department: { select: { name: true } } } } } } },
+    select: {
+      id: true,
+      title: true,
+      translations: true,
+      section: { select: { space: { select: { departmentId: true, department: { select: { name: true } } } } } },
+    },
     orderBy: { updatedAt: "desc" },
     take,
   });
-  return pages.map((page) => ({ id: page.id, title: page.title, spaceName: page.section.space.department.name }));
+  return pages.map((page) => ({
+    id: page.id,
+    title: pickText(page.translations, "title", page.title, ctx.locale),
+    spaceName: ctx.depts.get(page.section.space.departmentId)?.name ?? page.section.space.department.name,
+  }));
 }

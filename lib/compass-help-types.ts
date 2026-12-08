@@ -1,6 +1,8 @@
 // "Тебе помогут" (Compass page): the shape of the setting and its limits, shared by the admin form in the browser and
 // the server. No zod here, so the browser bundle stays small; the checks live in lib/compass-help.ts.
 
+import type { Translations } from "@/lib/i18n/content";
+
 export const COMPASS_HELP_KEY = "compass-help";
 export const HELP_CARDS_MAX = 9;
 export const HELP_TITLE_MAX = 60;
@@ -16,6 +18,8 @@ export interface HelpCardSetting {
   text: string | null;
   email: string | null;
   phone: string | null;
+  /** The title and the text in Kazakh / Korean (optional; Russian is shown where there is none). */
+  translations?: Translations;
 }
 
 export interface CompassHelpSettings {

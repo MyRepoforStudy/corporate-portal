@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { DepartmentHeadPicker, type EmployeeOption } from "@/components/admin/department-head-picker";
 import { DepartmentIcon } from "@/components/org-structure/department-icon";
+import { fill } from "@/lib/i18n/format";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
 
 export interface CuratorBlock {
   id: string;
@@ -25,6 +27,7 @@ export function DepartmentCurators({
   blocks: CuratorBlock[];
   onSaved: () => Promise<void>;
 }) {
+  const { t } = useAdminI18n();
   // The choice shows at once, before the list is reloaded from the server.
   const [pending, setPending] = useState<Record<string, EmployeeOption | null>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -56,7 +59,7 @@ export function DepartmentCurators({
       if (!res.ok) {
         const body = await res.json().catch(() => null);
         const fieldError = Object.values(body?.details?.fieldErrors ?? {}).flat()[0];
-        setError(`«${block.name}»: ${fieldError ?? body?.error ?? "не удалось сохранить"}`);
+        setError(`«${block.name}»: ${fieldError ?? body?.error ?? t.departments.curatorSaveFailed}`);
         forget(block.id);
         return;
       }
@@ -64,7 +67,7 @@ export function DepartmentCurators({
       forget(block.id);
       setSavedId(block.id);
     } catch {
-      setError("Нет связи с сервером — проверьте сеть и попробуйте ещё раз");
+      setError(t.departments.networkError);
       forget(block.id);
     } finally {
       setSavingId(null);
@@ -75,15 +78,11 @@ export function DepartmentCurators({
     <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-medium text-gray-900">Первый экран «Оргструктуры»: кто курирует блоки</h2>
-          <p className="mt-1 max-w-3xl text-xs text-gray-500">
-            На первом экране — председатель и под ним руководители, за которыми закреплены блоки; нажатие на
-            руководителя открывает его блоки. Блок без куратора — у председателя. Пока ни один блок не закреплён, под
-            председателем сразу идут все блоки. Порядок — по полю «Порядок» блоков; сохраняется сразу.
-          </p>
+          <h2 className="text-sm font-medium text-gray-900">{t.departments.curatorsTitle}</h2>
+          <p className="mt-1 max-w-3xl text-xs text-gray-500">{t.departments.curatorsHint}</p>
         </div>
         <a href="/org-structure" className="shrink-0 text-sm text-brand-700 hover:underline dark:text-brand-300">
-          Как видят сотрудники →
+          {t.departments.curatorsPreview}
         </a>
       </div>
 
@@ -94,14 +93,14 @@ export function DepartmentCurators({
             <span className="min-w-0 flex-1 text-sm text-gray-800">
               {block.name}
               {!block.isPublished && (
-                <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">скрыт</span>
+                <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">{t.departments.hidden}</span>
               )}
             </span>
             <div className="w-72 shrink-0">
               <DepartmentHeadPicker
                 value={curatorOf(block)}
                 onChange={(curator) => save(block, curator)}
-                placeholder="Председатель (по умолчанию)"
+                placeholder={t.departments.curatorDefault}
               />
             </div>
             <span className="w-5 shrink-0" aria-live="polite">
@@ -110,7 +109,7 @@ export function DepartmentCurators({
               ) : savedId === block.id ? (
                 <>
                   <Check className="h-4 w-4 text-green-600 dark:text-green-400" aria-hidden="true" />
-                  <span className="sr-only">Сохранено</span>
+                  <span className="sr-only">{t.departments.saved}</span>
                 </>
               ) : null}
             </span>
@@ -119,9 +118,7 @@ export function DepartmentCurators({
       </div>
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      <p className="text-xs text-gray-500">
-        Закреплено блоков: {assigned} из {blocks.length}
-      </p>
+      <p className="text-xs text-gray-500">{fill(t.departments.curatorsAssigned, { n: assigned, total: blocks.length })}</p>
     </section>
   );
 }

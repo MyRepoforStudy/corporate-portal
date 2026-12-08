@@ -6,33 +6,33 @@ import { logAudit } from "@/lib/audit";
 import { buildDepartmentTree, type DepartmentNode } from "@/lib/org-tree";
 import { UNKNOWN_BIRTH_YEAR } from "@/lib/birthdays";
 import { buildXlsx, type XlsxCell, type XlsxColumn } from "@/lib/xlsx-write";
+import { getLocale } from "@/lib/i18n";
+import { getAdminDictionary, type AdminDictionary } from "@/lib/i18n/admin";
+import { localize, pickText } from "@/lib/i18n/content";
+import { formatFloor } from "@/lib/i18n/format";
 
 export const dynamic = "force-dynamic";
 
-const ABSENCE_LABELS: Record<AbsenceType, string> = {
-  VACATION: "Отпуск",
-  SICK_LEAVE: "Больничный",
-  MATERNITY: "Декрет",
-};
+type ColumnKey = keyof AdminDictionary["excelExport"]["columns"];
 
-const COLUMNS: XlsxColumn[] = [
-  { header: "ФИО", width: 34 },
-  { header: "Должность", width: 32 },
-  { header: "Подразделение", width: 36 },
-  { header: "Полный путь", width: 70 },
-  { header: "E-mail", width: 32 },
-  { header: "Телефон", width: 18 },
-  { header: "Локация", width: 26 },
-  { header: "Рабочее место", width: 24 },
-  { header: "Дата рождения", width: 14 },
-  { header: "Дата приёма", width: 13 },
-  { header: "Направление", width: 28 },
-  { header: "О себе", width: 40 },
-  { header: "Отсутствие", width: 13 },
-  { header: "Отсутствие с", width: 13 },
-  { header: "Отсутствие по", width: 14 },
-  { header: "Фото", width: 7 },
-  { header: "Логин", width: 16 },
+const COLUMN_WIDTHS: [ColumnKey, number][] = [
+  ["fullName", 34],
+  ["position", 32],
+  ["department", 36],
+  ["path", 70],
+  ["email", 32],
+  ["phone", 18],
+  ["location", 26],
+  ["workplace", 24],
+  ["birthDate", 14],
+  ["hireDate", 13],
+  ["activityArea", 28],
+  ["bio", 40],
+  ["absence", 13],
+  ["absenceFrom", 13],
+  ["absenceTo", 14],
+  ["photo", 7],
+  ["login", 16],
 ];
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -52,8 +52,13 @@ function birthdayCell(date: Date | null): XlsxCell {
 export async function GET() {
   try {
     const session = await requireHrOrAdmin();
+    // The headers, the names of departments and positions in the language of the one who exports.
+    const locale = getLocale();
+    const t = getAdminDictionary(locale);
+    const columns: XlsxColumn[] = COLUMN_WIDTHS.map(([key, width]) => ({ header: t.excelExport.columns[key], width }));
+    const absenceLabels: Record<AbsenceType, string> = t.employees.absenceTypes;
 
-    const [departments, employees] = await Promise.all([
+    const [departmentRows, employees] = await Promise.all([
       prisma.department.findMany(),
       prisma.employee.findMany({
         include: { position: true, workplace: true, user: { select: { ldapUid: true } } },
@@ -61,6 +66,7 @@ export async function GET() {
       }),
     ]);
 
+    const departments = departmentRows.map((department) => localize(department, ["name"], locale));
     const byId = new Map(employees.map((employee) => [employee.id, employee]));
     const rows: XlsxCell[][] = [];
     const walk = (nodes: DepartmentNode[], path: string[]) => {
@@ -71,21 +77,21 @@ export async function GET() {
           const place = e.workplace;
           rows.push([
             e.fullName,
-            e.position.title,
+            pickText(e.position.translations, "title", e.position.title, locale),
             node.name,
             here.join(" › "),
             e.email,
             e.phone,
             e.location,
-            place ? [place.building, `${place.floor} этаж`, place.room, place.deskNumber].filter(Boolean).join(" · ") : null,
+            place ? [place.building, formatFloor(place.floor, locale), place.room, place.deskNumber].filter(Boolean).join(" · ") : null,
             birthdayCell(e.birthDate),
             e.hireDate,
             e.activityArea,
             e.bio,
-            e.vacationStart ? ABSENCE_LABELS[e.absenceType] : null,
+            e.vacationStart ? absenceLabels[e.absenceType] : null,
             e.vacationStart,
             e.vacationStart ? e.vacationEnd : null,
-            e.photoUrl ? "есть" : null,
+            e.photoUrl ? t.excelExport.hasPhoto : null,
             e.user?.ldapUid,
           ]);
         }
@@ -94,7 +100,7 @@ export async function GET() {
     };
     walk(buildDepartmentTree(departments, employees), []);
 
-    const file = buildXlsx("Сотрудники", COLUMNS, rows);
+    const file = buildXlsx(t.excelExport.sheet, columns, rows);
 
     await logAudit({
       actorId: session.user.id,
@@ -107,7 +113,7 @@ export async function GET() {
     return new NextResponse(file, {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="employees-${today}.xlsx"; filename*=UTF-8''${encodeURIComponent(`Сотрудники ${today}.xlsx`)}`,
+        "Content-Disposition": `attachment; filename="employees-${today}.xlsx"; filename*=UTF-8''${encodeURIComponent(`${t.excelExport.sheet} ${today}.xlsx`)}`,
         "Content-Length": String(file.length),
         "Cache-Control": "no-store",
       },

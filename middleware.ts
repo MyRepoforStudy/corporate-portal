@@ -2,14 +2,23 @@ import { getToken } from "next-auth/jwt";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isPrivateUpload } from "@/lib/private-uploads";
+import type { Locale } from "@/lib/i18n";
+import { translateApiMessage } from "@/lib/i18n/api-messages";
 
 const PUBLIC_API_PATHS = ["/api/auth", "/api/health", "/api/ready"];
+
+/** An error answer in the language the reader picked (the NEXT_LOCALE cookie of lib/i18n). */
+function errorResponse(request: NextRequest, status: number, message: string) {
+  const value = request.cookies.get("NEXT_LOCALE")?.value;
+  const locale: Locale = value === "kk" || value === "ko" ? value : "ru";
+  return NextResponse.json({ error: translateApiMessage(message, locale) }, { status });
+}
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (isPrivateUpload(pathname)) {
-    return NextResponse.json({ error: "Не найдено" }, { status: 404 });
+    return errorResponse(request, 404, "Не найдено");
   }
 
   if (PUBLIC_API_PATHS.some((path) => pathname.startsWith(path))) {
@@ -27,7 +36,7 @@ export async function middleware(request: NextRequest) {
 
   if (!token) {
     if (isApiRoute) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return errorResponse(request, 401, "Unauthorized");
     }
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
@@ -57,14 +66,14 @@ export async function middleware(request: NextRequest) {
 
   if (isAdminOnlyArea && token.role !== "ADMIN") {
     if (isApiRoute) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return errorResponse(request, 403, "Forbidden");
     }
     return NextResponse.redirect(new URL("/", request.url));
   }
 
   if (isAdminArea && !isAdminOnlyArea && token.role !== "ADMIN" && token.role !== "HR") {
     if (isApiRoute) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return errorResponse(request, 403, "Forbidden");
     }
     return NextResponse.redirect(new URL("/", request.url));
   }

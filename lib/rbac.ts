@@ -4,6 +4,8 @@ import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getLocale, type Locale } from "@/lib/i18n";
+import { translateApiMessage, translateFlattened } from "@/lib/i18n/api-messages";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -54,36 +56,48 @@ export async function requireBookingPermission(): Promise<Session> {
   return session;
 }
 
+/** The reader's language for a message of the API; Russian outside a request (scripts, tests). */
+function requestLocale(): Locale {
+  try {
+    return getLocale();
+  } catch {
+    return "ru";
+  }
+}
+
+/** An error answer in the reader's language (the message is written in Russian, see lib/i18n/api-messages.ts). */
+export function apiErrorResponse(status: number, message: string): NextResponse {
+  return NextResponse.json({ error: translateApiMessage(message, requestLocale()) }, { status });
+}
+
 export function handleApiError(error: unknown): NextResponse {
   if (error instanceof ApiError) {
-    return NextResponse.json({ error: error.message }, { status: error.status });
+    return apiErrorResponse(error.status, error.message);
   }
 
   if (error instanceof ZodError) {
+    const locale = requestLocale();
     return NextResponse.json(
-      { error: "Ошибка валидации", details: error.flatten() },
+      {
+        error: translateApiMessage("Ошибка валидации", locale),
+        details: translateFlattened(error.flatten(), locale),
+      },
       { status: 400 }
     );
   }
 
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === "P2002") {
-      return NextResponse.json(
-        { error: "Запись с такими данными уже существует" },
-        { status: 409 }
-      );
+      return apiErrorResponse(409, "Запись с такими данными уже существует");
     }
     if (error.code === "P2003") {
-      return NextResponse.json(
-        { error: "Запись используется в других данных, удаление невозможно" },
-        { status: 409 }
-      );
+      return apiErrorResponse(409, "Запись используется в других данных, удаление невозможно");
     }
     if (error.code === "P2025") {
-      return NextResponse.json({ error: "Запись не найдена" }, { status: 404 });
+      return apiErrorResponse(404, "Запись не найдена");
     }
   }
 
   console.error(error);
-  return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  return apiErrorResponse(500, "Internal Server Error");
 }

@@ -9,8 +9,8 @@ export default async function OrgStructurePage({
 }: {
   searchParams: { highlight?: string; leader?: string };
 }) {
-  const data = await loadOrgData();
   const locale = getLocale();
+  const data = await loadOrgData(locale);
   const dict = getDictionary(locale);
 
   return (

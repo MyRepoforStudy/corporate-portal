@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, User, X } from "lucide-react";
 import { inputClass } from "@/components/kb/kb-client";
+import { useI18n } from "@/components/i18n-provider";
+import { fill } from "@/lib/i18n/format";
 
 export interface PickedUser {
   id: string;
@@ -17,12 +19,14 @@ interface Found extends PickedUser {
 export function UserPicker({
   value,
   onChange,
-  placeholder = "Начните вводить фамилию",
+  placeholder: givenPlaceholder,
 }: {
   value: PickedUser[];
   onChange: (value: PickedUser[]) => void;
   placeholder?: string;
 }) {
+  const t = useI18n().dict.kbEditor;
+  const placeholder = givenPlaceholder ?? t.typeSurname;
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Found[]>([]);
   const [open, setOpen] = useState(false);
@@ -70,7 +74,7 @@ export function UserPicker({
               <button
                 type="button"
                 onClick={() => onChange(value.filter((item) => item.id !== user.id))}
-                aria-label={`Убрать: ${user.name}`}
+                aria-label={fill(t.removeUser, { name: user.name })}
                 className="rounded-full p-0.5 text-gray-500 hover:bg-gray-200 hover:text-gray-800"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
@@ -95,7 +99,7 @@ export function UserPicker({
         {open && query.trim().length >= 2 && (
           <div className="popover-enter absolute left-0 right-0 top-full z-10 mt-1 max-h-60 overflow-auto rounded-lg border border-gray-200 bg-white shadow-lg">
             {options.length === 0 ? (
-              <p className="px-3 py-2 text-sm text-gray-500">Никого не найдено</p>
+              <p className="px-3 py-2 text-sm text-gray-500">{t.nobodyFound}</p>
             ) : (
               options.map((user) => (
                 <button

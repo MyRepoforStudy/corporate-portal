@@ -17,7 +17,7 @@ export default async function KnowledgeBasePage() {
   const session = await getServerSession(authOptions);
   const locale = getLocale();
   const dict = getDictionary(locale).kb;
-  const ctx = await loadKbContext(session!);
+  const ctx = await loadKbContext(session!, locale);
   const spaces = await loadSpaces(ctx);
 
   const mine = spaces.filter((space) => space.isOwn || space.rights.canEdit);

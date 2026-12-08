@@ -21,7 +21,7 @@ export function linkHost(url: string): string {
   }
 }
 
-/** "1 материал", "3 материала", "11 материалов" (the admin panel is in Russian only). */
+/** "1 материал", "3 материала", "11 материалов" (a message of the API; the admin panel counts in its own language). */
 export function materialsCountRu(n: number): string {
   const lastTwo = n % 100;
   const last = n % 10;

@@ -2,6 +2,7 @@ import { FileText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getLocale, getDictionary } from "@/lib/i18n";
 import { EmptyState } from "@/components/ui/empty-state";
+import { localize } from "@/lib/i18n/content";
 
 export const dynamic = "force-dynamic";
 
@@ -9,9 +10,11 @@ export default async function DocumentsPage() {
   const locale = getLocale();
   const dict = getDictionary(locale);
 
-  const documents = await prisma.document.findMany({
-    orderBy: [{ order: "asc" }, { title: "asc" }],
-  });
+  const documents = (
+    await prisma.document.findMany({
+      orderBy: [{ order: "asc" }, { title: "asc" }],
+    })
+  ).map((document) => localize(document, ["title", "description"], locale));
 
   return (
     <div className="max-w-4xl space-y-6">

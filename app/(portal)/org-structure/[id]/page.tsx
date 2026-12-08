@@ -11,8 +11,8 @@ export default async function OrgStructureDepartmentPage({
   params: { id: string };
   searchParams: { highlight?: string };
 }) {
-  const data = await loadOrgData();
   const locale = getLocale();
+  const data = await loadOrgData(locale);
   const dict = getDictionary(locale);
 
   return (

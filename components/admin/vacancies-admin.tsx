@@ -11,6 +11,10 @@ import { isPostingOpen } from "@/lib/job-postings";
 import type { VacancySettings } from "@/lib/vacancy-settings";
 import type { VacancyInfo } from "@/lib/vacancy-info-types";
 import { VacancyInfoAdmin } from "@/components/admin/vacancy-info-admin";
+import { fill, formatDateShort } from "@/lib/i18n/format";
+import { langValue, readTranslations, withTranslation, type EditLang, type Translations } from "@/lib/i18n/content";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
+import { LangTabs } from "@/components/admin/lang-tabs";
 
 type Posting = JobPosting & { department: { id: string; name: string; icon: string | null } | null };
 type DepartmentOption = { id: string; name: string };
@@ -29,16 +33,17 @@ const emptyForm = {
   isOpen: true,
 };
 type Form = typeof emptyForm;
+const FIELDS = ["title", "location", "description"] as const;
 
 const IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
 
 /** Uploads a photo for a vacancy; returns its address, or the reason it was refused. */
-async function uploadPhoto(file: File): Promise<{ url: string } | { error: string }> {
+async function uploadPhoto(file: File, fallbackError: string): Promise<{ url: string } | { error: string }> {
   const body = new FormData();
   body.append("image", file);
   const res = await fetch("/api/admin/vacancies/upload", { method: "POST", body }).catch(() => null);
   if (!res || !res.ok) {
-    return { error: (res && (await res.json().catch(() => null))?.error) || "Не удалось загрузить фото" };
+    return { error: (res && (await res.json().catch(() => null))?.error) || fallbackError };
   }
   return { url: (await res.json()).url as string };
 }
@@ -46,12 +51,8 @@ async function uploadPhoto(file: File): Promise<{ url: string } | { error: strin
 /** A deadline is stored as 00:00 UTC of its day: "2026-12-01T00:00:00.000Z" -> "2026-12-01". */
 const dayInput = (value: Date | string | null) => (value ? new Date(value).toISOString().slice(0, 10) : "");
 
-function dayText(value: Date | string): string {
-  const [year, month, day] = dayInput(value).split("-");
-  return `${day}.${month}.${year}`;
-}
-
-function toPayload(form: Form) {
+/** The form as the API takes it; translations are left out when not given (the stored ones stay). */
+function toPayload(form: Form, translations?: Translations) {
   return {
     title: form.title,
     departmentId: form.departmentId || null,
@@ -60,14 +61,15 @@ function toPayload(form: Form) {
     closesAt: form.closesAt || null,
     imageUrl: form.imageUrl || null,
     isOpen: form.isOpen,
+    ...(translations ? { translations } : {}),
   };
 }
 
-async function errorText(res: Response): Promise<string> {
+async function errorText(res: Response, fallback: string): Promise<string> {
   const body = await res.json().catch(() => null);
   const fieldErrors = body?.details?.fieldErrors as Record<string, string[]> | undefined;
   const first = fieldErrors ? Object.values(fieldErrors).flat()[0] : undefined;
-  return first ?? body?.error ?? "Что-то пошло не так";
+  return first ?? body?.error ?? fallback;
 }
 
 function MailSettings({
@@ -81,6 +83,7 @@ function MailSettings({
   /** The From address (SMTP_FROM, else SMTP_USER). */
   mailSender: string | null;
 }) {
+  const { t } = useAdminI18n();
   const showToast = useToast();
   const [saved, setSaved] = useState(initial.hrEmail ?? "");
   const [email, setEmail] = useState(initial.hrEmail ?? "");
@@ -102,13 +105,13 @@ function MailSettings({
     });
     setIsSaving(false);
     if (!res.ok) {
-      setError(await errorText(res));
+      setError(await errorText(res, t.common.somethingWrong));
       return;
     }
     const next = (await res.json()) as VacancySettings;
     setSaved(next.hrEmail ?? "");
     setEmail(next.hrEmail ?? "");
-    showToast(next.hrEmail ? "Почта HR сохранена" : "Почта HR убрана: отклики не принимаются", "success");
+    showToast(next.hrEmail ? t.vacancies.mailSaved : t.vacancies.mailRemoved, "success");
   }
 
   async function sendTest() {
@@ -117,22 +120,19 @@ function MailSettings({
     const res = await fetch("/api/admin/vacancies/test-email", { method: "POST" });
     setIsTesting(false);
     if (!res.ok) {
-      setError(await errorText(res));
+      setError(await errorText(res, t.common.somethingWrong));
       return;
     }
-    showToast(`Тестовое письмо отправлено на ${saved}`, "success");
+    showToast(fill(t.vacancies.testSent, { email: saved }), "success");
   }
 
   return (
     <form onSubmit={save} className="space-y-3 rounded-lg border border-gray-200 bg-white p-4">
       <div className="flex items-center gap-2">
         <Mail className="h-4 w-4 text-brand-600" aria-hidden="true" />
-        <h2 className="text-sm font-semibold text-gray-900">Почта HR для резюме</h2>
+        <h2 className="text-sm font-semibold text-gray-900">{t.vacancies.mailTitle}</h2>
       </div>
-      <p className="text-xs text-gray-500">
-        Сюда приходят отклики: данные сотрудника, сопроводительное письмо и резюме вложением. «Ответить» в письме
-        отвечает сотруднику. Портал сами отклики не хранит — ни в базе, ни в журнале. Смена адреса пишется в журнал.
-      </p>
+      <p className="text-xs text-gray-500">{t.vacancies.mailHint}</p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <input
           type="email"
@@ -146,17 +146,17 @@ function MailSettings({
           disabled={isSaving || !dirty}
           className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
         >
-          {isSaving ? "Сохранение..." : "Сохранить"}
+          {isSaving ? t.common.saving : t.common.save}
         </button>
         <button
           type="button"
           onClick={sendTest}
           disabled={isTesting || !saved || !mailServer || dirty}
-          title={dirty ? "Сначала сохраните адрес" : undefined}
+          title={dirty ? t.vacancies.saveFirst : undefined}
           className="inline-flex items-center justify-center gap-2 rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
         >
           <Send className="h-4 w-4" aria-hidden="true" />
-          {isTesting ? "Отправка..." : "Отправить тестовое письмо"}
+          {isTesting ? t.vacancies.sending : t.vacancies.sendTest}
         </button>
       </div>
 
@@ -164,34 +164,31 @@ function MailSettings({
         {mailServer ? (
           <p className="flex items-center gap-2 text-green-700 dark:text-green-400">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Почтовый сервер настроен: {mailServer}
-            {mailSender ? `, отправитель ${mailSender}` : ""}
+            {fill(t.vacancies.serverOk, { server: mailServer })}
+            {mailSender ? fill(t.vacancies.serverSender, { sender: mailSender }) : ""}
           </p>
         ) : (
           <p className="flex items-start gap-2 text-amber-700 dark:text-amber-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              Почтовый сервер не настроен — письма не уходят. Нужны переменные SMTP_HOST, SMTP_PORT, SMTP_USER,
-              SMTP_PASSWORD, SMTP_FROM в .env сервера (см. docs/vacancies.md).
-            </span>
+            <span>{t.vacancies.serverMissing}</span>
           </p>
         )}
         {mailServer && !mailSender && (
           <p className="flex items-start gap-2 text-amber-700 dark:text-amber-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Не задан SMTP_FROM: без адреса отправителя почтовый сервер может не принять письмо.</span>
+            <span>{t.vacancies.senderMissing}</span>
           </p>
         )}
         {accepting ? (
           <p className="flex items-center gap-2 text-green-700 dark:text-green-400">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Отклики принимаются и уходят на {saved}
+            {fill(t.vacancies.accepting, { email: saved })}
           </p>
         ) : (
           <p className="flex items-center gap-2 text-amber-700 dark:text-amber-300">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Отклики не принимаются: кнопка «Откликнуться» у сотрудников неактивна
-            {!saved ? " (не указана почта HR)" : ""}.
+            {t.vacancies.notAccepting}
+            {!saved ? t.vacancies.noHrEmail : ""}.
           </p>
         )}
       </div>
@@ -201,19 +198,20 @@ function MailSettings({
 }
 
 function StatusBadge({ posting }: { posting: Posting }) {
+  const { t } = useAdminI18n();
   if (!posting.isOpen) {
-    return <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">Закрыта</span>;
+    return <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{t.vacancies.statusClosed}</span>;
   }
   if (!isPostingOpen(posting)) {
     return (
       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
-        Срок истёк
+        {t.vacancies.statusExpired}
       </span>
     );
   }
   return (
     <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800 dark:bg-green-900/50 dark:text-green-200">
-      Открыта
+      {t.vacancies.statusOpen}
     </span>
   );
 }
@@ -230,9 +228,12 @@ export function VacanciesAdmin({
   /** «Работа в БНК» on the vacancies page: what is saved (or the default text) and its heading. */
   info: { initial: VacancyInfo; saved: boolean; previewTitle: string };
 }) {
+  const { t, locale } = useAdminI18n();
   const { items, isLoading, create, update, remove } = useCrudList<Posting>("/api/admin/vacancies");
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
   const [form, setForm] = useState<Form>(emptyForm);
+  const [translations, setTranslations] = useState<Translations>({});
+  const [lang, setLang] = useState<EditLang>("ru");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -249,26 +250,44 @@ export function VacanciesAdmin({
       .catch(() => setDepartments([]));
   }, []);
 
+  function reset() {
+    setEditingId(null);
+    setForm(emptyForm);
+    setTranslations({});
+    setLang("ru");
+    setError(null);
+    setPreview(false);
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    if (!form.title.trim() || !form.description.trim()) {
+      // The Russian texts are the required ones; the form may be on another language's tab.
+      setLang("ru");
+      setPreview(false);
+      return;
+    }
     setIsSaving(true);
-    const payload = toPayload(form);
+    const payload = toPayload(form, translations);
     const result = editingId ? await update(editingId, payload) : await create(payload);
     setIsSaving(false);
     if (result) {
       setError(result);
       return;
     }
-    setForm(emptyForm);
-    setEditingId(null);
-    setPreview(false);
+    reset();
+  }
+
+  function setText(field: (typeof FIELDS)[number], text: string) {
+    if (lang === "ru") setForm((current) => ({ ...current, [field]: text }));
+    else setTranslations((current) => withTranslation(current, lang, field, text));
   }
 
   async function setCover(file: File) {
     setError(null);
     setUploading("cover");
-    const result = await uploadPhoto(file);
+    const result = await uploadPhoto(file, t.common.photoUploadFailed);
     setUploading(null);
     if (coverInput.current) coverInput.current.value = "";
     if ("error" in result) setError(result.error);
@@ -279,7 +298,7 @@ export function VacanciesAdmin({
   async function insertPhoto(file: File) {
     setError(null);
     setUploading("inline");
-    const result = await uploadPhoto(file);
+    const result = await uploadPhoto(file, t.common.photoUploadFailed);
     setUploading(null);
     if (photoInput.current) photoInput.current.value = "";
     if ("error" in result) {
@@ -287,12 +306,10 @@ export function VacanciesAdmin({
       return;
     }
     const area = preview ? null : descriptionRef.current;
-    setForm((current) => {
-      const text = current.description;
-      const before = text.slice(0, area ? area.selectionStart : text.length).replace(/\s+$/, "");
-      const after = text.slice(area ? area.selectionEnd : text.length).replace(/^\s+/, "");
-      return { ...current, description: `${before}${before ? "\n\n" : ""}![](${result.url})${after ? "\n\n" : ""}${after}` };
-    });
+    const text = langValue(translations, lang, "description", form.description);
+    const before = text.slice(0, area ? area.selectionStart : text.length).replace(/\s+$/, "");
+    const after = text.slice(area ? area.selectionEnd : text.length).replace(/^\s+/, "");
+    setText("description", `${before}${before ? "\n\n" : ""}![](${result.url})${after ? "\n\n" : ""}${after}`);
   }
 
   function startEdit(posting: Posting) {
@@ -308,14 +325,9 @@ export function VacanciesAdmin({
       imageUrl: posting.imageUrl ?? "",
       isOpen: posting.isOpen,
     });
+    setTranslations(readTranslations(posting.translations));
+    setLang("ru");
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function cancelEdit() {
-    setEditingId(null);
-    setForm(emptyForm);
-    setError(null);
-    setPreview(false);
   }
 
   async function toggleOpen(posting: Posting) {
@@ -335,20 +347,19 @@ export function VacanciesAdmin({
   }
 
   async function handleDelete(posting: Posting) {
-    if (!confirm(`Удалить вакансию «${posting.title}»?`)) return;
+    if (!confirm(fill(t.vacancies.confirmDelete, { title: posting.title }))) return;
     const result = await remove(posting.id);
     if (result) setError(result);
-    if (editingId === posting.id) cancelEdit();
+    if (editingId === posting.id) reset();
   }
+
+  const description = langValue(translations, lang, "description", form.description);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-gray-900">Внутренние вакансии</h1>
-        <p className="text-sm text-gray-500">
-          Открытые вакансии видят все сотрудники на странице «Вакансии» и могут отправить резюме. Кто и куда
-          откликнулся, на портале не видно никому — резюме уходят только на почту HR.
-        </p>
+        <h1 className="text-xl font-semibold text-gray-900">{t.vacancies.title}</h1>
+        <p className="text-sm text-gray-500">{t.vacancies.subtitle}</p>
       </div>
 
       <MailSettings initial={initialSettings} mailServer={mailServer} mailSender={mailSender} />
@@ -356,25 +367,28 @@ export function VacanciesAdmin({
       <VacancyInfoAdmin initial={info.initial} saved={info.saved} previewTitle={info.previewTitle} />
 
       <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-gray-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-gray-900">{editingId ? "Изменить вакансию" : "Новая вакансия"}</h2>
+        <h2 className="text-sm font-semibold text-gray-900">
+          {editingId ? t.vacancies.editPosting : t.vacancies.newPosting}
+        </h2>
+        <LangTabs value={lang} onChange={setLang} translations={translations} fields={FIELDS} />
         <input
-          placeholder="Название должности"
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
-          minLength={3}
+          placeholder={lang === "ru" || !form.title ? t.vacancies.postingTitle : form.title}
+          value={langValue(translations, lang, "title", form.title)}
+          onChange={(e) => setText("title", e.target.value)}
+          minLength={lang === "ru" ? 3 : undefined}
           maxLength={150}
           className={inputClass}
-          required
+          required={lang === "ru"}
         />
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm text-gray-700">
-            <span className="mb-1 block text-xs text-gray-500">Подразделение</span>
+            <span className="mb-1 block text-xs text-gray-500">{t.vacancies.department}</span>
             <select
               value={form.departmentId}
               onChange={(e) => setForm({ ...form, departmentId: e.target.value })}
               className={inputClass}
             >
-              <option value="">Не указано</option>
+              <option value="">{t.vacancies.notSpecified}</option>
               {departments.map((department) => (
                 <option key={department.id} value={department.id}>
                   {department.name}
@@ -383,17 +397,17 @@ export function VacanciesAdmin({
             </select>
           </label>
           <label className="block text-sm text-gray-700">
-            <span className="mb-1 block text-xs text-gray-500">Место работы (необязательно)</span>
+            <span className="mb-1 block text-xs text-gray-500">{t.vacancies.location}</span>
             <input
-              placeholder="Например: головной офис, Алматы"
-              value={form.location}
-              onChange={(e) => setForm({ ...form, location: e.target.value })}
+              placeholder={lang === "ru" || !form.location ? t.vacancies.locationPlaceholder : form.location}
+              value={langValue(translations, lang, "location", form.location)}
+              onChange={(e) => setText("location", e.target.value)}
               maxLength={150}
               className={inputClass}
             />
           </label>
           <label className="block text-sm text-gray-700">
-            <span className="mb-1 block text-xs text-gray-500">Приём резюме до (включительно; пусто — без срока)</span>
+            <span className="mb-1 block text-xs text-gray-500">{t.vacancies.closesAt}</span>
             <input
               type="date"
               value={form.closesAt}
@@ -407,14 +421,12 @@ export function VacanciesAdmin({
               checked={form.isOpen}
               onChange={(e) => setForm({ ...form, isOpen: e.target.checked })}
             />
-            Открыта — видна сотрудникам
+            {t.vacancies.isOpen}
           </label>
         </div>
 
         <div>
-          <span className="mb-1 block text-xs text-gray-500">
-            Обложка (необязательно): картинка сверху вакансии; вертикальная или широкая показывается целиком
-          </span>
+          <span className="mb-1 block text-xs text-gray-500">{t.vacancies.cover}</span>
           {form.imageUrl ? (
             <div className="flex flex-wrap items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -429,14 +441,14 @@ export function VacanciesAdmin({
                 onClick={() => coverInput.current?.click()}
                 className="text-sm text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300"
               >
-                {uploading === "cover" ? "Загрузка..." : "Заменить"}
+                {uploading === "cover" ? t.common.loading : t.common.replace}
               </button>
               <button
                 type="button"
                 onClick={() => setForm({ ...form, imageUrl: "" })}
                 className="text-sm text-red-600 hover:underline dark:text-red-400"
               >
-                Убрать
+                {t.common.remove}
               </button>
             </div>
           ) : (
@@ -447,7 +459,7 @@ export function VacanciesAdmin({
               className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
             >
               <ImagePlus className="h-4 w-4" aria-hidden="true" />
-              {uploading === "cover" ? "Загрузка..." : "Загрузить обложку"}
+              {uploading === "cover" ? t.common.loading : t.vacancies.uploadCover}
             </button>
           )}
           <input
@@ -457,12 +469,12 @@ export function VacanciesAdmin({
             className="hidden"
             onChange={(e) => e.target.files?.[0] && setCover(e.target.files[0])}
           />
-          <p className="mt-1 text-xs text-gray-500">PNG, JPEG, WEBP или GIF, до 5 МБ.</p>
+          <p className="mt-1 text-xs text-gray-500">{t.common.imageTypes}</p>
         </div>
 
         <div>
           <div className="mb-1 flex items-center justify-between gap-3">
-            <span className="text-xs text-gray-500">Описание: обязанности, требования, условия</span>
+            <span className="text-xs text-gray-500">{t.vacancies.description}</span>
             <div className="flex items-center gap-4">
               <button
                 type="button"
@@ -471,14 +483,14 @@ export function VacanciesAdmin({
                 className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300"
               >
                 <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                {uploading === "inline" ? "Загрузка..." : "Вставить фото"}
+                {uploading === "inline" ? t.common.loading : t.common.insertPhoto}
               </button>
               <button
                 type="button"
                 onClick={() => setPreview((value) => !value)}
                 className="text-xs font-medium text-brand-700 hover:underline dark:text-brand-300"
               >
-                {preview ? "Редактировать" : "Предпросмотр"}
+                {preview ? t.common.editText : t.common.preview}
               </button>
             </div>
             <input
@@ -491,35 +503,30 @@ export function VacanciesAdmin({
           </div>
           {preview ? (
             <div className="min-h-[12rem] rounded-md border border-gray-200 px-3 py-2">
-              {form.description.trim() ? (
-                <RichText text={form.description} />
+              {(description.trim() || form.description.trim()) ? (
+                <RichText text={description.trim() ? description : form.description} />
               ) : (
-                <p className="text-sm italic text-gray-500">Пусто</p>
+                <p className="text-sm italic text-gray-500">{t.common.empty}</p>
               )}
             </div>
           ) : (
             <textarea
               ref={descriptionRef}
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              value={description}
+              onChange={(e) => setText("description", e.target.value)}
               rows={12}
-              minLength={10}
+              minLength={lang === "ru" ? 10 : undefined}
               maxLength={20000}
-              placeholder={"## Обязанности\n- ...\n\n## Требования\n- ...\n\n## Условия\n- ..."}
+              placeholder={lang === "ru" ? t.vacancies.descriptionPlaceholder : form.description || t.vacancies.descriptionPlaceholder}
               className={`${inputClass} font-mono text-[13px] leading-relaxed`}
-              required
+              required={lang === "ru"}
             />
           )}
           <details className="mt-2 text-xs text-gray-600">
-            <summary className="cursor-pointer text-gray-700">Как оформлять текст</summary>
-            <pre className="mt-2 whitespace-pre-wrap rounded-md bg-gray-50 p-3 font-mono text-[12px] leading-relaxed text-gray-700">{`Абзацы разделяются пустой строкой.
-## Подзаголовок
-- пункт списка
-1. пункт нумерованного списка
-> важное замечание (выноска)
-**жирный текст**   [ссылка](https://example.com)
-![подпись](/uploads/...)   фото: кнопка «Вставить фото» делает это сама.
-Фото в начале текста встаёт справа от текста; несколько фото в одной строке — в ряд.`}</pre>
+            <summary className="cursor-pointer text-gray-700">{t.common.markdownHelpTitle}</summary>
+            <pre className="mt-2 whitespace-pre-wrap rounded-md bg-gray-50 p-3 font-mono text-[12px] leading-relaxed text-gray-700">
+              {t.common.markdownHelp}
+            </pre>
           </details>
         </div>
 
@@ -531,24 +538,20 @@ export function VacanciesAdmin({
             disabled={isSaving}
             className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            {isSaving ? "Сохранение..." : editingId ? "Сохранить" : "Опубликовать вакансию"}
+            {isSaving ? t.common.saving : editingId ? t.common.save : t.vacancies.publish}
           </button>
           {editingId && (
-            <button
-              type="button"
-              onClick={cancelEdit}
-              className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100"
-            >
-              Отмена
+            <button type="button" onClick={reset} className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">
+              {t.common.cancel}
             </button>
           )}
         </div>
       </form>
 
       {isLoading ? (
-        <p className="text-sm text-gray-500">Загрузка...</p>
+        <p className="text-sm text-gray-500">{t.common.loading}</p>
       ) : items.length === 0 ? (
-        <p className="text-sm text-gray-500">Вакансий пока нет.</p>
+        <p className="text-sm text-gray-500">{t.vacancies.noPostings}</p>
       ) : (
         <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
           {items.map((posting) => (
@@ -573,8 +576,10 @@ export function VacanciesAdmin({
                     {[
                       posting.department?.name,
                       posting.location,
-                      posting.closesAt ? `до ${dayText(posting.closesAt)}` : "без срока",
-                      `опубликована ${new Date(posting.createdAt).toLocaleDateString("ru-RU")}`,
+                      posting.closesAt
+                        ? fill(t.vacancies.until, { date: formatDateShort(posting.closesAt, locale) })
+                        : t.vacancies.noDeadline,
+                      fill(t.vacancies.publishedOn, { date: formatDateShort(posting.createdAt, locale) }),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -582,23 +587,20 @@ export function VacanciesAdmin({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-3">
-                <button
-                  onClick={() => toggleOpen(posting)}
-                  className="text-sm text-gray-700 hover:underline"
-                >
-                  {posting.isOpen ? "Закрыть" : "Открыть"}
+                <button onClick={() => toggleOpen(posting)} className="text-sm text-gray-700 hover:underline">
+                  {posting.isOpen ? t.vacancies.close : t.vacancies.open}
                 </button>
                 <button
                   onClick={() => startEdit(posting)}
                   className="text-sm text-brand-700 hover:underline dark:text-brand-300"
                 >
-                  Изменить
+                  {t.common.edit}
                 </button>
                 <button
                   onClick={() => handleDelete(posting)}
                   className="text-sm text-red-600 hover:underline dark:text-red-400"
                 >
-                  Удалить
+                  {t.common.delete}
                 </button>
               </div>
             </div>

@@ -1,29 +1,32 @@
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { getLocale } from "@/lib/i18n";
+import { getAdminDictionary, type AdminDictionary } from "@/lib/i18n/admin";
 import { AdminNav } from "@/components/admin/admin-nav";
+import { AdminI18nProvider } from "@/components/admin/admin-i18n";
 
-const ADMIN_LINKS = [
-  { href: "/admin", label: "Обзор", adminOnly: false },
-  { href: "/admin/news", label: "Новости", adminOnly: false },
-  { href: "/admin/announcements", label: "Объявления", adminOnly: false },
-  { href: "/admin/vacancies", label: "Вакансии", adminOnly: false },
-  { href: "/admin/about", label: "О нас", adminOnly: false },
-  { href: "/admin/compass", label: "Компас новичка", adminOnly: false },
-  { href: "/admin/training", label: "Обучение", adminOnly: false },
-  { href: "/admin/departments", label: "Отделы", adminOnly: false },
-  { href: "/admin/positions", label: "Должности", adminOnly: false },
-  { href: "/admin/employees", label: "Сотрудники", adminOnly: false },
-  { href: "/admin/appointments", label: "Кадровые назначения", adminOnly: false },
-  { href: "/admin/rooms", label: "Переговорные", adminOnly: false },
-  { href: "/admin/import", label: "Импорт", adminOnly: false },
-  { href: "/admin/resource-links", label: "Ресурсы", adminOnly: true },
-  { href: "/admin/bookings", label: "Бронирования", adminOnly: true },
-  { href: "/admin/users", label: "Пользователи", adminOnly: true },
-  { href: "/admin/kb", label: "База знаний", adminOnly: true },
-  { href: "/admin/appearance", label: "Оформление", adminOnly: true },
-  { href: "/admin/suggestions", label: "Предложения", adminOnly: true },
-  { href: "/admin/audit-log", label: "Журнал", adminOnly: true },
+const ADMIN_LINKS: { href: string; key: keyof AdminDictionary["nav"]; adminOnly: boolean }[] = [
+  { href: "/admin", key: "overview", adminOnly: false },
+  { href: "/admin/news", key: "news", adminOnly: false },
+  { href: "/admin/announcements", key: "announcements", adminOnly: false },
+  { href: "/admin/vacancies", key: "vacancies", adminOnly: false },
+  { href: "/admin/about", key: "about", adminOnly: false },
+  { href: "/admin/compass", key: "compass", adminOnly: false },
+  { href: "/admin/training", key: "training", adminOnly: false },
+  { href: "/admin/departments", key: "departments", adminOnly: false },
+  { href: "/admin/positions", key: "positions", adminOnly: false },
+  { href: "/admin/employees", key: "employees", adminOnly: false },
+  { href: "/admin/appointments", key: "appointments", adminOnly: false },
+  { href: "/admin/rooms", key: "rooms", adminOnly: false },
+  { href: "/admin/import", key: "import", adminOnly: false },
+  { href: "/admin/resource-links", key: "resourceLinks", adminOnly: true },
+  { href: "/admin/bookings", key: "bookings", adminOnly: true },
+  { href: "/admin/users", key: "users", adminOnly: true },
+  { href: "/admin/kb", key: "kb", adminOnly: true },
+  { href: "/admin/appearance", key: "appearance", adminOnly: true },
+  { href: "/admin/suggestions", key: "suggestions", adminOnly: true },
+  { href: "/admin/audit-log", key: "auditLog", adminOnly: true },
 ];
 
 export default async function AdminLayout({
@@ -36,12 +39,19 @@ export default async function AdminLayout({
     redirect("/");
   }
   const isAdmin = session.user.role === "ADMIN";
-  const links = ADMIN_LINKS.filter((link) => isAdmin || !link.adminOnly);
+  const locale = getLocale();
+  const t = getAdminDictionary(locale);
+  const links = ADMIN_LINKS.filter((link) => isAdmin || !link.adminOnly).map((link) => ({
+    href: link.href,
+    label: t.nav[link.key],
+  }));
 
   return (
-    <div className="flex flex-col gap-6 md:flex-row">
-      <AdminNav links={links} />
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
+    <AdminI18nProvider locale={locale} t={t}>
+      <div className="flex flex-col gap-6 md:flex-row">
+        <AdminNav links={links} />
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    </AdminI18nProvider>
   );
 }

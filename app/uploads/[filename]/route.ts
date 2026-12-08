@@ -3,7 +3,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { requireSession, handleApiError } from "@/lib/rbac";
+import { apiErrorResponse, requireSession, handleApiError } from "@/lib/rbac";
 
 const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads");
 
@@ -44,12 +44,12 @@ export async function GET(
 
   const { filename } = params;
   if (filename.includes("/") || filename.includes("\\") || filename.includes("..")) {
-    return NextResponse.json({ error: "Не найдено" }, { status: 404 });
+    return apiErrorResponse(404, "Не найдено");
   }
 
   const contentType = CONTENT_TYPES[path.extname(filename).toLowerCase()];
   if (!contentType) {
-    return NextResponse.json({ error: "Не найдено" }, { status: 404 });
+    return apiErrorResponse(404, "Не найдено");
   }
 
   const filePath = path.join(UPLOAD_DIR, filename);
@@ -68,6 +68,6 @@ export async function GET(
       },
     });
   } catch {
-    return NextResponse.json({ error: "Не найдено" }, { status: 404 });
+    return apiErrorResponse(404, "Не найдено");
   }
 }

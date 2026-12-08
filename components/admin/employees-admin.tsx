@@ -7,6 +7,8 @@ import { useCrudList } from "@/lib/hooks/use-crud-list";
 import { toDateInputValue } from "@/lib/booking-time";
 import { UNKNOWN_BIRTH_YEAR } from "@/lib/birthdays";
 import { EmptyState } from "@/components/ui/empty-state";
+import { fill } from "@/lib/i18n/format";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
 
 type EmployeeWithRelations = Employee & { department: Department; position: Position };
 
@@ -25,6 +27,7 @@ const emptyForm = {
 
 /** When and why the employee is away (vacation, sick leave, maternity leave): how the org chart marks them. */
 function AbsenceEditor({ employee, onSaved }: { employee: EmployeeWithRelations; onSaved: () => void }) {
+  const { t } = useAdminI18n();
   const initialStart = employee.vacationStart ? toDateInputValue(new Date(employee.vacationStart)) : "";
   const initialEnd = employee.vacationEnd ? toDateInputValue(new Date(employee.vacationEnd)) : "";
 
@@ -53,7 +56,7 @@ function AbsenceEditor({ employee, onSaved }: { employee: EmployeeWithRelations;
     setIsSaving(false);
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      setError(body?.error ?? "Не удалось сохранить отсутствие");
+      setError(body?.error ?? t.employees.absenceSaveFailed);
       return;
     }
     onSaved();
@@ -62,23 +65,23 @@ function AbsenceEditor({ employee, onSaved }: { employee: EmployeeWithRelations;
   return (
     <div className="flex shrink-0 flex-col items-end gap-1 text-xs text-gray-600">
       <div className="flex items-center gap-1.5">
-        <span>Отсутствие:</span>
+        <span>{t.employees.absence}</span>
         <select
           value={type}
           onChange={(e) => setType(e.target.value as AbsenceType)}
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-1.5 py-1"
-          title="Почему сотрудник отсутствует в эти даты: так он отмечен в оргструктуре"
+          title={t.employees.absenceTypeHint}
         >
-          <option value="VACATION">Отпуск</option>
-          <option value="SICK_LEAVE">Больничный</option>
-          <option value="MATERNITY">Декрет</option>
+          <option value="VACATION">{t.employees.absenceTypes.VACATION}</option>
+          <option value="SICK_LEAVE">{t.employees.absenceTypes.SICK_LEAVE}</option>
+          <option value="MATERNITY">{t.employees.absenceTypes.MATERNITY}</option>
         </select>
         <input
           type="date"
           value={start}
           onChange={(e) => setStart(e.target.value)}
           className="w-[124px] rounded-md border border-gray-300 bg-white text-gray-900 px-1.5 py-1"
-          title="Первый день отсутствия"
+          title={t.employees.absenceFrom}
         />
         <span>–</span>
         <input
@@ -86,7 +89,7 @@ function AbsenceEditor({ employee, onSaved }: { employee: EmployeeWithRelations;
           value={end}
           onChange={(e) => setEnd(e.target.value)}
           className="w-[124px] rounded-md border border-gray-300 bg-white text-gray-900 px-1.5 py-1"
-          title="Последний день отсутствия (пусто — до особого распоряжения)"
+          title={t.employees.absenceTo}
         />
       </div>
       {isDirty && (
@@ -95,7 +98,7 @@ function AbsenceEditor({ employee, onSaved }: { employee: EmployeeWithRelations;
           disabled={isSaving}
           className="text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300"
         >
-          Сохранить
+          {t.common.save}
         </button>
       )}
       {error && <span className="text-red-600 dark:text-red-400">{error}</span>}
@@ -104,6 +107,7 @@ function AbsenceEditor({ employee, onSaved }: { employee: EmployeeWithRelations;
 }
 
 export function EmployeesAdmin() {
+  const { t } = useAdminI18n();
   const { items, isLoading, create, update, remove, reload } =
     useCrudList<EmployeeWithRelations>("/api/employees");
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -192,7 +196,7 @@ export function EmployeesAdmin() {
 
     setBulkProgress(null);
     if (failed > 0) {
-      setBulkError(`Не удалось обновить: ${failed} из ${targets.length}`);
+      setBulkError(fill(t.employees.updateFailed, { failed, total: targets.length }));
     } else {
       clearSelection();
     }
@@ -200,7 +204,7 @@ export function EmployeesAdmin() {
   }
 
   async function handleBulkDelete() {
-    if (!confirm(`Удалить выбранных сотрудников (${selectedIds.size})?`)) return;
+    if (!confirm(fill(t.employees.confirmDeleteSelected, { n: selectedIds.size }))) return;
     setBulkError(null);
     const ids = [...selectedIds];
     setBulkProgress({ done: 0, total: ids.length });
@@ -214,7 +218,7 @@ export function EmployeesAdmin() {
 
     setBulkProgress(null);
     if (failed > 0) {
-      setBulkError(`Не удалось удалить: ${failed} из ${ids.length}`);
+      setBulkError(fill(t.employees.deleteFailed, { failed, total: ids.length }));
     } else {
       clearSelection();
     }
@@ -245,7 +249,7 @@ export function EmployeesAdmin() {
 
     if (!res.ok) {
       const responseBody = await res.json().catch(() => null);
-      setError(responseBody?.error ?? "Не удалось загрузить фото");
+      setError(responseBody?.error ?? t.common.photoUploadFailed);
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -290,7 +294,7 @@ export function EmployeesAdmin() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Удалить сотрудника?")) return;
+    if (!confirm(t.employees.confirmDelete)) return;
     const result = await remove(id);
     if (result) setError(result);
   }
@@ -298,23 +302,23 @@ export function EmployeesAdmin() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-gray-900">Сотрудники</h1>
+        <h1 className="text-xl font-semibold text-gray-900">{t.employees.title}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <a
             href="/api/admin/employees/export/excel"
-            title="Все данные сотрудников по порядку оргструктуры: должность, подразделение, контакты, локация, даты, отсутствие, логин"
+            title={t.employees.exportExcelHint}
             className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
           >
             <FileSpreadsheet className="h-4 w-4 text-green-700 dark:text-green-400" aria-hidden="true" />
-            Экспорт в Excel
+            {t.employees.exportExcel}
           </a>
           <a
             href="/api/admin/employees/export"
-            title="Файл в формате «Импорта»: его можно поправить и загрузить обратно"
+            title={t.employees.exportCsvHint}
             className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
-            CSV для импорта
+            {t.employees.exportCsv}
           </a>
         </div>
       </div>
@@ -322,7 +326,7 @@ export function EmployeesAdmin() {
       <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-white p-4 sm:grid-cols-2">
         <input
           type="text"
-          placeholder="ФИО"
+          placeholder={t.employees.fullName}
           value={form.fullName}
           onChange={(e) => setForm({ ...form, fullName: e.target.value })}
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
@@ -330,7 +334,7 @@ export function EmployeesAdmin() {
         />
         <input
           type="email"
-          placeholder="Email"
+          placeholder={t.employees.email}
           value={form.email}
           onChange={(e) => setForm({ ...form, email: e.target.value })}
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
@@ -338,13 +342,13 @@ export function EmployeesAdmin() {
         />
         <input
           type="text"
-          placeholder="Телефон"
+          placeholder={t.employees.phone}
           value={form.phone}
           onChange={(e) => setForm({ ...form, phone: e.target.value })}
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
         />
         <div>
-          <label className="mb-1 block text-xs text-gray-500">Дата рождения (необязательно)</label>
+          <label className="mb-1 block text-xs text-gray-500">{t.employees.birthDate}</label>
           <input
             type="date"
             value={form.birthDate}
@@ -353,12 +357,12 @@ export function EmployeesAdmin() {
           />
           {form.birthDate.startsWith(`${UNKNOWN_BIRTH_YEAR}-`) && (
             <p className="mt-1 text-xs text-gray-500">
-              Год {UNKNOWN_BIRTH_YEAR} — служебное значение: год рождения неизвестен. На сайте показываются только день и месяц.
+              {fill(t.employees.unknownYear, { year: UNKNOWN_BIRTH_YEAR })}
             </p>
           )}
         </div>
         <div>
-          <label className="mb-1 block text-xs text-gray-500">Дата приёма на работу (необязательно)</label>
+          <label className="mb-1 block text-xs text-gray-500">{t.employees.hireDate}</label>
           <input
             type="date"
             value={form.hireDate}
@@ -368,7 +372,7 @@ export function EmployeesAdmin() {
         </div>
 
         <div className="sm:col-span-2">
-          <label className="mb-1 block text-xs text-gray-500">Фото (необязательно)</label>
+          <label className="mb-1 block text-xs text-gray-500">{t.employees.photo}</label>
           <div className="flex items-center gap-3">
             {form.photoUrl && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -385,7 +389,7 @@ export function EmployeesAdmin() {
               onChange={handleFileChange}
               className="text-sm"
             />
-            {isUploading && <span className="text-xs text-gray-500">Загрузка...</span>}
+            {isUploading && <span className="text-xs text-gray-500">{t.common.loading}</span>}
             {form.photoUrl && !isUploading && (
               <button
                 type="button"
@@ -395,7 +399,7 @@ export function EmployeesAdmin() {
                 }}
                 className="text-xs text-red-600 dark:text-red-400 hover:underline"
               >
-                Убрать
+                {t.common.remove}
               </button>
             )}
           </div>
@@ -407,7 +411,7 @@ export function EmployeesAdmin() {
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
           required
         >
-          <option value="">Отдел...</option>
+          <option value="">{t.employees.department}</option>
           {departments.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
@@ -420,7 +424,7 @@ export function EmployeesAdmin() {
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
           required
         >
-          <option value="">Должность...</option>
+          <option value="">{t.employees.position}</option>
           {positions.map((p) => (
             <option key={p.id} value={p.id}>
               {p.title}
@@ -429,14 +433,14 @@ export function EmployeesAdmin() {
         </select>
         <input
           type="text"
-          placeholder="Род деятельности / направление (необязательно)"
+          placeholder={t.employees.activityArea}
           value={form.activityArea}
           onChange={(e) => setForm({ ...form, activityArea: e.target.value })}
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm sm:col-span-2"
         />
         <input
           type="text"
-          placeholder="Локация: этаж, крыло или филиал (необязательно)"
+          placeholder={t.employees.location}
           value={form.location}
           onChange={(e) => setForm({ ...form, location: e.target.value })}
           className="rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm sm:col-span-2"
@@ -450,7 +454,7 @@ export function EmployeesAdmin() {
             disabled={isUploading}
             className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            {editingId ? "Сохранить" : "Добавить сотрудника"}
+            {editingId ? t.common.save : t.employees.add}
           </button>
           {editingId && (
             <button
@@ -458,7 +462,7 @@ export function EmployeesAdmin() {
               onClick={cancelEdit}
               className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100"
             >
-              Отмена
+              {t.common.cancel}
             </button>
           )}
         </div>
@@ -470,21 +474,21 @@ export function EmployeesAdmin() {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Поиск по имени, email, отделу или должности..."
+          placeholder={t.employees.search}
           className="w-full rounded-md border border-gray-300 bg-white text-gray-900 py-2 pl-9 pr-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
         />
       </div>
 
       {selectedIds.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-brand-200 bg-brand-50 p-3 dark:border-brand-800 dark:bg-brand-900/20">
-          <span className="text-sm font-medium text-gray-700">Выбрано: {selectedIds.size}</span>
+          <span className="text-sm font-medium text-gray-700">{fill(t.employees.selected, { n: selectedIds.size })}</span>
 
           <select
             value={bulkDepartmentId}
             onChange={(e) => setBulkDepartmentId(e.target.value)}
             className="rounded-md border border-gray-300 bg-white text-gray-900 px-2.5 py-1.5 text-sm"
           >
-            <option value="">Отдел — не менять</option>
+            <option value="">{t.employees.keepDepartment}</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
@@ -497,7 +501,7 @@ export function EmployeesAdmin() {
             onChange={(e) => setBulkPositionId(e.target.value)}
             className="rounded-md border border-gray-300 bg-white text-gray-900 px-2.5 py-1.5 text-sm"
           >
-            <option value="">Должность — не менять</option>
+            <option value="">{t.employees.keepPosition}</option>
             {positions.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title}
@@ -511,7 +515,7 @@ export function EmployeesAdmin() {
             disabled={(!bulkDepartmentId && !bulkPositionId) || bulkProgress !== null}
             className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            Применить
+            {t.employees.apply}
           </button>
           <button
             type="button"
@@ -519,7 +523,7 @@ export function EmployeesAdmin() {
             disabled={bulkProgress !== null}
             className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:text-red-400"
           >
-            Удалить выбранных
+            {t.employees.deleteSelected}
           </button>
           <button
             type="button"
@@ -527,12 +531,12 @@ export function EmployeesAdmin() {
             disabled={bulkProgress !== null}
             className="text-sm text-gray-500 hover:text-gray-700"
           >
-            Снять выделение
+            {t.employees.clearSelection}
           </button>
 
           {bulkProgress && (
             <span className="text-xs text-gray-500">
-              Применяю: {bulkProgress.done}/{bulkProgress.total}...
+              {fill(t.employees.applying, { done: bulkProgress.done, total: bulkProgress.total })}
             </span>
           )}
           {bulkError && <span className="text-sm text-red-600 dark:text-red-400">{bulkError}</span>}
@@ -540,11 +544,11 @@ export function EmployeesAdmin() {
       )}
 
       {isLoading ? (
-        <p className="text-sm text-gray-500">Загрузка...</p>
+        <p className="text-sm text-gray-500">{t.common.loading}</p>
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={query ? SearchX : Users}
-          text={query ? "Сотрудники не найдены" : "Сотрудников пока нет"}
+          text={query ? t.employees.notFound : t.employees.none}
         />
       ) : (
         <div className="rounded-lg border border-gray-200 bg-white">
@@ -553,10 +557,10 @@ export function EmployeesAdmin() {
               type="checkbox"
               checked={allFilteredSelected}
               onChange={toggleSelectAll}
-              aria-label="Выбрать всех"
+              aria-label={t.employees.selectAll}
               className="h-4 w-4 rounded border-gray-300"
             />
-            <span className="text-xs text-gray-500">Выбрать все ({filtered.length})</span>
+            <span className="text-xs text-gray-500">{fill(t.employees.selectAllCount, { n: filtered.length })}</span>
           </div>
           <div className="divide-y divide-gray-100">
             {filtered.map((employee) => (
@@ -566,7 +570,7 @@ export function EmployeesAdmin() {
                   type="checkbox"
                   checked={selectedIds.has(employee.id)}
                   onChange={() => toggleSelect(employee.id)}
-                  aria-label={`Выбрать ${employee.fullName}`}
+                  aria-label={fill(t.employees.selectOne, { name: employee.fullName })}
                   className="h-4 w-4 shrink-0 rounded border-gray-300"
                 />
                 {employee.photoUrl ? (
@@ -595,13 +599,13 @@ export function EmployeesAdmin() {
                   onClick={() => startEdit(employee)}
                   className="text-sm text-brand-700 hover:underline dark:text-brand-300"
                 >
-                  Изменить
+                  {t.common.edit}
                 </button>
                 <button
                   onClick={() => handleDelete(employee.id)}
                   className="text-sm text-red-600 dark:text-red-400 hover:underline"
                 >
-                  Удалить
+                  {t.common.delete}
                 </button>
               </div>
             </div>

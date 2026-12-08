@@ -5,6 +5,7 @@ import { kbPageUpdateSchema } from "@/lib/validations/kb";
 import { requirePageEditor } from "@/lib/kb-db";
 import { removeKbFile } from "@/lib/kb-files";
 import { logAudit } from "@/lib/audit";
+import { readTranslations } from "@/lib/i18n/content";
 
 // Saving a page. A changed title or text becomes a new version in its history (the text itself is not copied to the
 // audit log: the log only says who published, hid, moved, restored or deleted what).
@@ -20,14 +21,24 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       }
     }
 
-    const textChanged = data.title !== before.title || data.content !== before.content;
+    // The translations are part of the text: a changed Kazakh or Korean text is a new version too.
+    const translations = data.translations ?? readTranslations(before.translations);
+    const textChanged =
+      data.title !== before.title ||
+      data.content !== before.content ||
+      JSON.stringify(translations) !== JSON.stringify(readTranslations(before.translations));
     const page = await prisma.kbPage.update({
       where: { id: before.id },
       data: {
         ...data,
+        translations,
         updatedById: ctx.viewer.userId,
         ...(textChanged
-          ? { versions: { create: { title: data.title, content: data.content, authorId: ctx.viewer.userId } } }
+          ? {
+              versions: {
+                create: { title: data.title, content: data.content, translations, authorId: ctx.viewer.userId },
+              },
+            }
           : {}),
       },
       include: { section: { select: { title: true } } },

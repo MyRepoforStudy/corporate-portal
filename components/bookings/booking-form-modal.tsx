@@ -8,6 +8,7 @@ import { ParticipantPicker } from "@/components/bookings/participant-picker";
 import type { BookingUserSummary, BookingWithRelations } from "@/types/booking";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { formatFloor, formatCapacity } from "@/lib/i18n/format";
+import { translateApiMessage } from "@/lib/i18n/api-messages";
 import { useModalClose } from "@/lib/hooks/use-modal-close";
 
 export function BookingFormModal({
@@ -79,7 +80,9 @@ export function BookingFormModal({
     });
 
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? dict.modal.genericValidationError);
+      // The schema is shared with the server and speaks Russian: the same translator as for server messages.
+      const message = parsed.error.issues[0]?.message;
+      setError(message ? translateApiMessage(message, locale) : dict.modal.genericValidationError);
       return;
     }
 

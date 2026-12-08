@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireHrOrAdmin, requireSession, handleApiError, ApiError } from "@/lib/rbac";
 import { employeeSchema } from "@/lib/validations/org";
 import { logAudit } from "@/lib/audit";
+import { getLocale } from "@/lib/i18n";
+import { localizeStaff } from "@/lib/i18n/content";
 
 export async function GET(
   _request: NextRequest,
@@ -17,8 +19,10 @@ export async function GET(
     if (!employee) {
       throw new ApiError(404, "Сотрудник не найден");
     }
+    // The employee card of the portal (components/org-structure/employee-detail-modal.tsx): the position and the
+    // department in the reader's language.
     return NextResponse.json({
-      ...employee,
+      ...localizeStaff(employee, getLocale()),
       vacationDaysRemaining: employee.vacationDaysTotal - employee.vacationDaysUsed,
     });
   } catch (error) {

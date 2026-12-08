@@ -20,9 +20,16 @@ export async function saveVacancyInfo(info: VacancyInfo): Promise<VacancyInfo> {
   const json = {
     show: info.show,
     intro: info.intro,
+    translations: info.translations ?? {},
     groups: info.groups.map((group) => ({
       title: group.title,
-      items: group.items.map((item) => ({ icon: item.icon, title: item.title, text: item.text })),
+      translations: group.translations ?? {},
+      items: group.items.map((item) => ({
+        icon: item.icon,
+        title: item.title,
+        text: item.text,
+        translations: item.translations ?? {},
+      })),
     })),
   } satisfies Prisma.InputJsonObject;
   await prisma.siteSetting.upsert({

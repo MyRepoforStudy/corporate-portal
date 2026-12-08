@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { startOfUtcDay } from "@/lib/job-postings";
+import { getLocale } from "@/lib/i18n";
+import { getAdminDictionary } from "@/lib/i18n/admin";
 import { CountUp } from "@/components/ui/count-up";
 
 export const dynamic = "force-dynamic";
@@ -20,21 +22,22 @@ export default async function AdminOverviewPage() {
       prisma.trainingMaterial.count({ where: { isPublished: true } }),
     ]);
 
+  const t = getAdminDictionary(getLocale()).overview;
   const cards = [
-    { label: "Пользователи портала", value: users },
-    { label: "Сотрудники в оргструктуре", value: employees },
-    { label: "Отделов", value: departments },
-    { label: "Вакантных ставок в оргструктуре", value: vacancies },
-    { label: "Вакансий на доске", value: jobPostings },
-    { label: "Переговорные комнаты", value: rooms },
-    { label: "Предстоящие брони", value: upcomingBookings },
-    { label: "Новости", value: news },
-    { label: "Материалы обучения", value: trainingMaterials },
+    { label: t.users, value: users },
+    { label: t.employees, value: employees },
+    { label: t.departments, value: departments },
+    { label: t.vacancies, value: vacancies },
+    { label: t.jobPostings, value: jobPostings },
+    { label: t.rooms, value: rooms },
+    { label: t.upcomingBookings, value: upcomingBookings },
+    { label: t.news, value: news },
+    { label: t.trainingMaterials, value: trainingMaterials },
   ];
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold text-gray-900">Обзор</h1>
+      <h1 className="text-xl font-semibold text-gray-900">{t.title}</h1>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {cards.map((card, i) => (
           <div

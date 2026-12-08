@@ -6,6 +6,8 @@ import { createBookingWithOverlapCheck, createRecurringBookings } from "@/lib/bo
 import { notifyUser } from "@/lib/notifications";
 import { formatTime } from "@/lib/booking-time";
 import { escapeHtml } from "@/lib/escape-html";
+import { getLocale } from "@/lib/i18n";
+import { localizeRoom } from "@/lib/i18n/content";
 
 export async function GET(request: NextRequest) {
   try {
@@ -34,7 +36,8 @@ export async function GET(request: NextRequest) {
       orderBy: { startTime: "asc" },
     });
 
-    return NextResponse.json(bookings);
+    const locale = getLocale();
+    return NextResponse.json(bookings.map((booking) => ({ ...booking, room: localizeRoom(booking.room, locale) })));
   } catch (error) {
     return handleApiError(error);
   }

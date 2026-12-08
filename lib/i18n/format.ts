@@ -6,6 +6,20 @@ import type { Locale } from "./index";
 // cannot serialize functions across that boundary - only plain data.
 // These functions are imported directly wherever needed instead.
 
+/** A dictionary text with its {placeholders} filled in: fill("Удалить «{name}»?", { name }) . */
+export function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
+}
+
+/** A date in figures: 01.12.2026 (Russian, Kazakh) or 2026. 12. 01. (Korean). */
+export function formatDateShort(date: Date | string, locale: Locale): string {
+  const d = new Date(date);
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  return locale === "ko" ? `${year}. ${month}. ${day}.` : `${day}.${month}.${year}`;
+}
+
 export function formatWelcome(name: string, locale: Locale): string {
   switch (locale) {
     case "ko":
@@ -152,6 +166,54 @@ export function formatDateUntil(date: Date | string, locale: Locale, withYear = 
   if (locale !== "kk") return text;
   const month = MONTH_LONG.kk[d.getMonth()];
   return text.endsWith(month) ? text.slice(0, -month.length) + KK_MONTH_DATIVE[d.getMonth()] : text;
+}
+
+/** The month names as a day-and-month picker lists them: "января" / "қаңтар" / "1월". */
+export function monthNames(locale: Locale): string[] {
+  return MONTH_LONG[locale];
+}
+
+/**
+ * A day of the year without its year ("12-15") in words: "15 декабря", "15 желтоқсан", "12월 15일".
+ * With `until` it takes the form that goes before "until" (formatDateUntil).
+ */
+export function formatMonthDayKey(md: string, locale: Locale, until = false): string {
+  const [month, day] = md.split("-").map(Number);
+  const date = new Date(2000, month - 1, day); // 2000 is a leap year: 29 February exists
+  return until ? formatDateUntil(date, locale) : formatDateLong(date, locale);
+}
+
+const ALMATY_PARTS = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Almaty",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/**
+ * A date and time on the bank's clock (Almaty), whatever the time zone of the server:
+ * "4 декабря 2026 г., 14:05", "2026 ж. 4 желтоқсан, 14:05", "2026년 12월 4일 14:05".
+ */
+export function formatDateTimeAlmaty(date: Date | string, locale: Locale): string {
+  const parts = almatyParts(date);
+  const day = formatDateLong(new Date(Number(parts.year), Number(parts.month) - 1, Number(parts.day)), locale, true);
+  const time = `${parts.hour}:${parts.minute}`;
+  return locale === "ko" ? `${day} ${time}` : `${day}, ${time}`;
+}
+
+/** The day on the bank's clock (Almaty) with its year: "4 декабря 2026 г.", "2026 ж. 4 желтоқсан", "2026년 12월 4일". */
+export function formatDateAlmaty(date: Date | string, locale: Locale): string {
+  const parts = almatyParts(date);
+  return formatDateLong(new Date(Number(parts.year), Number(parts.month) - 1, Number(parts.day)), locale, true);
+}
+
+function almatyParts(date: Date | string): Record<string, string> {
+  const parts: Record<string, string> = {};
+  for (const part of ALMATY_PARTS.formatToParts(new Date(date))) parts[part.type] = part.value;
+  return parts;
 }
 
 export function formatDateLong(date: Date | string, locale: Locale, withYear = false): string {

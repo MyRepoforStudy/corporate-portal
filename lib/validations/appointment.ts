@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { translationsSchema } from "@/lib/validations/translations";
 
 /** Admin -> Кадровые назначения: one appointment. */
 export const appointmentSchema = z.object({
@@ -28,6 +29,7 @@ export const appointmentSchema = z.object({
     .nullable()
     .optional()
     .transform((value) => value || null),
+  translations: translationsSchema({ positionTitle: 150, departmentName: 150, note: 300 }),
 });
 
 export type AppointmentInput = z.infer<typeof appointmentSchema>;

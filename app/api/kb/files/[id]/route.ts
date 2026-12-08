@@ -3,12 +3,12 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { prisma } from "@/lib/prisma";
-import { ApiError, handleApiError } from "@/lib/rbac";
+import { ApiError, apiErrorResponse, handleApiError } from "@/lib/rbac";
 import { loadPage, requireKbContext, requirePageEditor } from "@/lib/kb-db";
 import { kbFilePath, removeKbFile } from "@/lib/kb-files";
 import { logAudit } from "@/lib/audit";
 
-const NOT_FOUND = () => NextResponse.json({ error: "Не найдено" }, { status: 404 });
+const NOT_FOUND = () => apiErrorResponse(404, "Не найдено");
 
 /** filename="..." for old browsers (ASCII only) and filename*=UTF-8''... with the real name. */
 function contentDisposition(kind: "inline" | "attachment", fileName: string): string {

@@ -5,31 +5,31 @@ import Link from "next/link";
 import { Bug, Lightbulb } from "lucide-react";
 import type { Suggestion } from "@prisma/client";
 import { useCrudList } from "@/lib/hooks/use-crud-list";
+import { formatDateTimeAlmaty } from "@/lib/i18n/format";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
 
 type Row = Suggestion & { author: { displayName: string; email: string } };
 type Filter = "NEW" | "DONE" | "ALL";
 
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: "NEW", label: "Новые" },
-  { value: "DONE", label: "Сделанные" },
-  { value: "ALL", label: "Все" },
-];
+const FILTERS: Filter[] = ["NEW", "DONE", "ALL"];
 
 function KindBadge({ kind }: { kind: Row["kind"] }) {
+  const { t } = useAdminI18n();
   return kind === "BUG" ? (
     <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-800 dark:bg-rose-900/50 dark:text-rose-200">
       <Bug className="h-3 w-3" aria-hidden="true" />
-      Ошибка
+      {t.suggestions.bug}
     </span>
   ) : (
     <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
       <Lightbulb className="h-3 w-3" aria-hidden="true" />
-      Идея
+      {t.suggestions.idea}
     </span>
   );
 }
 
 export function SuggestionsAdmin() {
+  const { t, locale } = useAdminI18n();
   const { items, isLoading, update, remove } = useCrudList<Row>("/api/admin/suggestions");
   const [filter, setFilter] = useState<Filter>("NEW");
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export function SuggestionsAdmin() {
   }
 
   async function handleDelete(row: Row) {
-    if (!confirm("Удалить это сообщение?")) return;
+    if (!confirm(t.suggestions.confirmDelete)) return;
     setError(null);
     const result = await remove(row.id);
     if (result) setError(result);
@@ -57,15 +57,12 @@ export function SuggestionsAdmin() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-gray-900">Предложения сотрудников</h1>
-        <p className="text-sm text-gray-500">
-          Что прислали через кнопку «Предложить улучшение»: идеи и сообщения об ошибках, с автором и страницей,
-          откуда отправлено. О каждом новом сообщении администраторам приходит уведомление.
-        </p>
+        <h1 className="text-xl font-semibold text-gray-900">{t.suggestions.title}</h1>
+        <p className="text-sm text-gray-500">{t.suggestions.subtitle}</p>
       </div>
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        {FILTERS.map(({ value, label }) => (
+        {FILTERS.map((value) => (
           <button
             key={value}
             type="button"
@@ -76,7 +73,7 @@ export function SuggestionsAdmin() {
               filter === value ? "bg-brand-600 font-medium text-white" : "bg-white text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50"
             }`}
           >
-            {label} ({counts[value]})
+            {t.suggestions.filters[value]} ({counts[value]})
           </button>
         ))}
       </div>
@@ -84,10 +81,10 @@ export function SuggestionsAdmin() {
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       {isLoading ? (
-        <p className="text-sm text-gray-500">Загрузка...</p>
+        <p className="text-sm text-gray-500">{t.common.loading}</p>
       ) : shown.length === 0 ? (
         <p className="text-sm text-gray-500">
-          {filter === "NEW" ? "Новых сообщений нет." : filter === "DONE" ? "Сделанных пока нет." : "Сообщений пока нет."}
+          {filter === "NEW" ? t.suggestions.noneNew : filter === "DONE" ? t.suggestions.noneDone : t.suggestions.none}
         </p>
       ) : (
         <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
@@ -97,14 +94,14 @@ export function SuggestionsAdmin() {
                 <KindBadge kind={row.kind} />
                 {row.status === "DONE" && (
                   <span className="rounded-full bg-green-100 px-2 py-0.5 font-medium text-green-800 dark:bg-green-900/50 dark:text-green-200">
-                    Сделано
+                    {t.suggestions.done}
                   </span>
                 )}
                 <span className="font-medium text-gray-700">{row.author.displayName}</span>
                 <a href={`mailto:${row.author.email}`} className="hover:underline">
                   {row.author.email}
                 </a>
-                <span>{new Date(row.createdAt).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" })}</span>
+                <span>{formatDateTimeAlmaty(row.createdAt, locale)}</span>
                 {row.pagePath && (
                   <Link href={row.pagePath} className="font-mono text-brand-700 hover:underline dark:text-brand-300">
                     {row.pagePath}
@@ -118,15 +115,15 @@ export function SuggestionsAdmin() {
                     onClick={() => setStatus(row, "DONE")}
                     className="text-sm text-brand-700 hover:underline dark:text-brand-300"
                   >
-                    Отметить «Сделано»
+                    {t.suggestions.markDone}
                   </button>
                 ) : (
                   <button onClick={() => setStatus(row, "NEW")} className="text-sm text-gray-700 hover:underline">
-                    Вернуть в новые
+                    {t.suggestions.backToNew}
                   </button>
                 )}
                 <button onClick={() => handleDelete(row)} className="text-sm text-red-600 hover:underline dark:text-red-400">
-                  Удалить
+                  {t.common.delete}
                 </button>
               </div>
             </div>

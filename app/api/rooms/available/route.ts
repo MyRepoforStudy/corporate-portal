@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession, handleApiError, ApiError } from "@/lib/rbac";
+import { getLocale } from "@/lib/i18n";
+import { localizeRoom } from "@/lib/i18n/content";
 
 export async function GET(request: NextRequest) {
   try {
@@ -35,7 +37,8 @@ export async function GET(request: NextRequest) {
       orderBy: [{ capacity: "asc" }, { name: "asc" }],
     });
 
-    return NextResponse.json(rooms);
+    const locale = getLocale();
+    return NextResponse.json(rooms.map((room) => localizeRoom(room, locale)));
   } catch (error) {
     return handleApiError(error);
   }

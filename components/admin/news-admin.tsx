@@ -4,6 +4,19 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { FileText, Pin, X } from "lucide-react";
 import type { News, NewsCategory } from "@prisma/client";
 import { useCrudList } from "@/lib/hooks/use-crud-list";
+import {
+  CONTENT_LOCALES,
+  hasTranslation,
+  langValue,
+  readTranslations,
+  withTranslation,
+  type EditLang,
+  type Translations,
+} from "@/lib/i18n/content";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
+import { useI18n } from "@/components/i18n-provider";
+import { LangTabs } from "@/components/admin/lang-tabs";
+import { TriLangInput } from "@/components/admin/tri-lang-input";
 
 const emptyForm = {
   title: "",
@@ -16,10 +29,15 @@ const emptyForm = {
   categoryId: "",
 };
 
+const NEWS_FIELDS = ["title", "content"] as const;
+
 function CategoryManager({ categories, onChanged }: { categories: NewsCategory[]; onChanged: () => void }) {
+  const { t } = useAdminI18n();
+  const { langTabs } = useI18n().dict;
   const [newName, setNewName] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<NewsCategory | null>(null);
   const [editingName, setEditingName] = useState("");
+  const [editingTranslations, setEditingTranslations] = useState<Translations>({});
   const [error, setError] = useState<string | null>(null);
 
   async function handleAdd(event: FormEvent) {
@@ -32,7 +50,7 @@ function CategoryManager({ categories, onChanged }: { categories: NewsCategory[]
     });
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      setError(body?.error ?? "Не удалось добавить категорию");
+      setError(body?.error ?? t.news.categoryAddFailed);
       return;
     }
     setNewName("");
@@ -40,92 +58,119 @@ function CategoryManager({ categories, onChanged }: { categories: NewsCategory[]
     onChanged();
   }
 
-  async function handleRename(id: string) {
-    if (!editingName.trim()) {
-      setEditingId(null);
-      return;
-    }
-    const res = await fetch(`/api/news-categories/${id}`, {
+  function startEdit(category: NewsCategory) {
+    setEditing(category);
+    setEditingName(category.name);
+    setEditingTranslations(readTranslations(category.translations));
+  }
+
+  async function handleSave(event: FormEvent) {
+    event.preventDefault();
+    if (!editing || !editingName.trim()) return;
+    const res = await fetch(`/api/news-categories/${editing.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: editingName.trim() }),
+      body: JSON.stringify({ name: editingName.trim(), order: editing.order, translations: editingTranslations }),
     });
-    setEditingId(null);
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      setError(body?.error ?? "Не удалось переименовать категорию");
+      setError(body?.error ?? t.news.categoryRenameFailed);
       return;
     }
+    setEditing(null);
     setError(null);
     onChanged();
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Удалить категорию? Новости в ней останутся, просто без категории.")) return;
+    if (!confirm(t.news.confirmDeleteCategory)) return;
     const res = await fetch(`/api/news-categories/${id}`, { method: "DELETE" });
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      setError(body?.error ?? "Не удалось удалить категорию");
+      setError(body?.error ?? t.news.categoryDeleteFailed);
       return;
     }
+    if (editing?.id === id) setEditing(null);
     setError(null);
     onChanged();
   }
 
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-4">
-      <h2 className="mb-2 text-sm font-medium text-gray-900">Категории новостей</h2>
+      <h2 className="mb-0.5 text-sm font-medium text-gray-900">{t.news.categories}</h2>
+      <p className="mb-2 text-xs text-gray-500">{t.news.categoryHint}</p>
       <div className="flex flex-wrap gap-2">
-        {categories.map((cat) => (
-          <div
-            key={cat.id}
-            className="flex items-center gap-1.5 rounded-full border border-gray-200 py-1 pl-3 pr-1.5 text-xs"
-          >
-            {editingId === cat.id ? (
-              <input
-                autoFocus
-                value={editingName}
-                onChange={(e) => setEditingName(e.target.value)}
-                onBlur={() => handleRename(cat.id)}
-                onKeyDown={(e) => e.key === "Enter" && handleRename(cat.id)}
-                className="w-24 rounded border border-gray-300 bg-white px-1 text-gray-900"
-              />
-            ) : (
+        {categories.map((cat) => {
+          const translations = readTranslations(cat.translations);
+          const translated = CONTENT_LOCALES.filter((lang) => hasTranslation(translations, lang, ["name"]));
+          return (
+            <div
+              key={cat.id}
+              className={`flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1.5 text-xs ${
+                editing?.id === cat.id ? "border-brand-400 bg-brand-50 dark:bg-brand-900/30" : "border-gray-200"
+              }`}
+            >
               <button
                 type="button"
-                onClick={() => {
-                  setEditingId(cat.id);
-                  setEditingName(cat.name);
-                }}
+                onClick={() => startEdit(cat)}
                 className="text-gray-700 hover:text-brand-700 dark:hover:text-brand-300"
               >
                 {cat.name}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => handleDelete(cat.id)}
-              aria-label="Удалить категорию"
-              className="text-gray-400 hover:text-red-600 dark:hover:text-red-400"
-            >
-              <X className="h-3 w-3" aria-hidden="true" />
+              {translated.length > 0 && (
+                <span className="text-[10px] uppercase text-gray-400" title={langTabs.translated}>
+                  {translated.join(" ")}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => handleDelete(cat.id)}
+                aria-label={t.news.deleteCategory}
+                className="text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {editing && (
+        <form onSubmit={handleSave} className="mt-3 space-y-2 rounded-md border border-gray-200 p-3">
+          <TriLangInput
+            field="name"
+            russian={editingName}
+            translations={editingTranslations}
+            onRussian={setEditingName}
+            onTranslations={setEditingTranslations}
+            maxLength={50}
+            autoFocus
+          />
+          <div className="flex gap-2">
+            <button type="submit" className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700">
+              {t.common.save}
+            </button>
+            <button type="button" onClick={() => setEditing(null)} className="rounded-md px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-100">
+              {t.common.cancel}
             </button>
           </div>
-        ))}
-      </div>
+        </form>
+      )}
+
       <form onSubmit={handleAdd} className="mt-2 flex gap-2">
         <input
           type="text"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
-          placeholder="Новая категория"
+          placeholder={t.news.newCategory}
+          maxLength={50}
           className="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-900"
         />
         <button
           type="submit"
           className="shrink-0 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs text-brand-700 hover:border-brand-300 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-900/40"
         >
-          + Добавить
+          {t.news.addCategory}
         </button>
       </form>
       {error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
@@ -134,11 +179,12 @@ function CategoryManager({ categories, onChanged }: { categories: NewsCategory[]
 }
 
 export function NewsAdmin() {
-  const { items, isLoading, create, update, remove } = useCrudList<News & { category: NewsCategory | null }>(
-    "/api/news"
-  );
+  const { t } = useAdminI18n();
+  const { items, isLoading, create, update, remove } = useCrudList<News>("/api/news");
   const [categories, setCategories] = useState<NewsCategory[]>([]);
   const [form, setForm] = useState(emptyForm);
+  const [translations, setTranslations] = useState<Translations>({});
+  const [lang, setLang] = useState<EditLang>("ru");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -170,7 +216,7 @@ export function NewsAdmin() {
 
     if (!res.ok) {
       const responseBody = await res.json().catch(() => null);
-      setError(responseBody?.error ?? "Не удалось загрузить изображение");
+      setError(responseBody?.error ?? t.news.imageUploadFailed);
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -194,7 +240,7 @@ export function NewsAdmin() {
 
     if (!res.ok) {
       const responseBody = await res.json().catch(() => null);
-      setError(responseBody?.error ?? "Не удалось загрузить документ");
+      setError(responseBody?.error ?? t.news.documentUploadFailed);
       if (documentInputRef.current) documentInputRef.current.value = "";
       return;
     }
@@ -203,21 +249,33 @@ export function NewsAdmin() {
     setForm((f) => ({ ...f, documentUrl: url, documentName: name }));
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    const result = editingId ? await update(editingId, form) : await create(form);
-    if (result) {
-      setError(result);
-      return;
-    }
-    setForm(emptyForm);
+  function reset() {
     setEditingId(null);
+    setForm(emptyForm);
+    setTranslations({});
+    setLang("ru");
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (documentInputRef.current) documentInputRef.current.value = "";
   }
 
-  function startEdit(item: News & { category: NewsCategory | null }) {
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    if (!form.title.trim() || !form.content.trim()) {
+      // The Russian texts are the required ones; the form may be on another language's tab.
+      setLang("ru");
+      return;
+    }
+    const payload = { ...form, translations };
+    const result = editingId ? await update(editingId, payload) : await create(payload);
+    if (result) {
+      setError(result);
+      return;
+    }
+    reset();
+  }
+
+  function startEdit(item: News) {
     setEditingId(item.id);
     setForm({
       title: item.title,
@@ -227,55 +285,60 @@ export function NewsAdmin() {
       documentName: item.documentName ?? "",
       isPublished: item.isPublished,
       isPinned: item.isPinned,
-      categoryId: item.category?.id ?? "",
+      categoryId: item.categoryId ?? "",
     });
-  }
-
-  function cancelEdit() {
-    setEditingId(null);
-    setForm(emptyForm);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    if (documentInputRef.current) documentInputRef.current.value = "";
+    setTranslations(readTranslations(item.translations));
+    setLang("ru");
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Удалить новость?")) return;
+    if (!confirm(t.news.confirmDelete)) return;
     const result = await remove(id);
     if (result) setError(result);
   }
 
+  function setText(field: (typeof NEWS_FIELDS)[number], text: string) {
+    if (lang === "ru") setForm({ ...form, [field]: text });
+    else setTranslations(withTranslation(translations, lang, field, text));
+  }
+
+  const categoryName = (id: string | null) => categories.find((cat) => cat.id === id)?.name;
+
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold text-gray-900">Новости</h1>
+      <h1 className="text-xl font-semibold text-gray-900">{t.news.title}</h1>
 
       <CategoryManager categories={categories} onChanged={loadCategories} />
 
       <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-gray-200 bg-white p-4">
+        <LangTabs value={lang} onChange={setLang} translations={translations} fields={NEWS_FIELDS} />
         <input
           type="text"
-          placeholder="Заголовок"
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
+          placeholder={t.news.headline}
+          value={langValue(translations, lang, "title", form.title)}
+          onChange={(e) => setText("title", e.target.value)}
+          maxLength={200}
           className="w-full rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
-          required
+          required={lang === "ru"}
         />
         <textarea
-          placeholder="Текст новости"
-          value={form.content}
-          onChange={(e) => setForm({ ...form, content: e.target.value })}
+          placeholder={t.news.text}
+          value={langValue(translations, lang, "content", form.content)}
+          onChange={(e) => setText("content", e.target.value)}
           rows={4}
+          maxLength={5000}
           className="w-full rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm"
-          required
+          required={lang === "ru"}
         />
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Категория</label>
+          <label className="mb-1 block text-sm font-medium text-gray-700">{t.news.category}</label>
           <select
             value={form.categoryId}
             onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
             className="w-full rounded-md border border-gray-300 bg-white text-gray-900 px-3 py-2 text-sm sm:w-64"
           >
-            <option value="">Без категории</option>
+            <option value="">{t.news.noCategory}</option>
             {categories.map((cat) => (
               <option key={cat.id} value={cat.id}>
                 {cat.name}
@@ -285,7 +348,7 @@ export function NewsAdmin() {
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Изображение</label>
+          <label className="mb-1 block text-sm font-medium text-gray-700">{t.news.image}</label>
           <div className="flex items-center gap-3">
             {form.imageUrl && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -302,7 +365,7 @@ export function NewsAdmin() {
               onChange={handleFileChange}
               className="text-sm"
             />
-            {isUploading && <span className="text-xs text-gray-500">Загрузка...</span>}
+            {isUploading && <span className="text-xs text-gray-500">{t.common.loading}</span>}
             {form.imageUrl && !isUploading && (
               <button
                 type="button"
@@ -312,14 +375,14 @@ export function NewsAdmin() {
                 }}
                 className="text-xs text-red-600 dark:text-red-400 hover:underline"
               >
-                Убрать
+                {t.news.remove}
               </button>
             )}
           </div>
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Документ (необязательно)</label>
+          <label className="mb-1 block text-sm font-medium text-gray-700">{t.news.document}</label>
           <div className="flex items-center gap-3">
             {form.documentName && (
               <span className="flex items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-600">
@@ -334,7 +397,7 @@ export function NewsAdmin() {
               onChange={handleDocumentChange}
               className="text-sm"
             />
-            {isUploadingDocument && <span className="text-xs text-gray-500">Загрузка...</span>}
+            {isUploadingDocument && <span className="text-xs text-gray-500">{t.common.loading}</span>}
             {form.documentUrl && !isUploadingDocument && (
               <button
                 type="button"
@@ -345,7 +408,7 @@ export function NewsAdmin() {
                 className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400 hover:underline"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
-                Убрать
+                {t.news.remove}
               </button>
             )}
           </div>
@@ -358,7 +421,7 @@ export function NewsAdmin() {
               checked={form.isPublished}
               onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
             />
-            Опубликовано
+            {t.news.published}
           </label>
           <label className="flex items-center gap-2 text-sm text-gray-700">
             <input
@@ -366,14 +429,10 @@ export function NewsAdmin() {
               checked={form.isPinned}
               onChange={(e) => setForm({ ...form, isPinned: e.target.checked })}
             />
-            Закрепить на главной
+            {t.news.pinned}
           </label>
         </div>
-        {form.isPinned && (
-          <p className="text-xs text-gray-500">
-            При закреплении опубликованной новости всем пользователям портала уйдёт email-уведомление.
-          </p>
-        )}
+        {form.isPinned && <p className="text-xs text-gray-500">{t.news.pinnedHint}</p>}
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="flex gap-2">
           <button
@@ -381,75 +440,76 @@ export function NewsAdmin() {
             disabled={isUploading}
             className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            {editingId ? "Сохранить" : "Добавить новость"}
+            {editingId ? t.common.save : t.news.add}
           </button>
           {editingId && (
             <button
               type="button"
-              onClick={cancelEdit}
+              onClick={reset}
               className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100"
             >
-              Отмена
+              {t.common.cancel}
             </button>
           )}
         </div>
       </form>
 
       {isLoading ? (
-        <p className="text-sm text-gray-500">Загрузка...</p>
+        <p className="text-sm text-gray-500">{t.common.loading}</p>
       ) : (
         <div className="space-y-2">
-          {items.map((item) => (
-            <div key={item.id} className="rounded-lg border border-gray-200 bg-white p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex gap-3">
-                  {item.imageUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={item.imageUrl}
-                      alt=""
-                      className="h-16 w-24 shrink-0 rounded-md border border-gray-200 object-cover"
-                    />
-                  )}
-                  <div>
-                    <p className="flex items-center gap-1.5 font-medium text-gray-900">
-                      {item.isPinned && <Pin className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />}
-                      {item.title}
-                      {item.category && (
-                        <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
-                          {item.category.name}
-                        </span>
-                      )}
-                      {!item.isPublished && (
-                        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">черновик</span>
-                      )}
-                    </p>
-                    <p className="mt-1 whitespace-pre-line text-sm text-gray-600">{item.content}</p>
-                    {item.documentName && (
-                      <p className="mt-1 flex items-center gap-1 text-xs text-gray-500">
-                        <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        {item.documentName}
-                      </p>
+          {items.map((item) => {
+            const category = categoryName(item.categoryId);
+            return (
+              <div key={item.id} className="rounded-lg border border-gray-200 bg-white p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex gap-3">
+                    {item.imageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={item.imageUrl}
+                        alt=""
+                        className="h-16 w-24 shrink-0 rounded-md border border-gray-200 object-cover"
+                      />
                     )}
+                    <div>
+                      <p className="flex items-center gap-1.5 font-medium text-gray-900">
+                        {item.isPinned && <Pin className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />}
+                        {item.title}
+                        {category && (
+                          <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">{category}</span>
+                        )}
+                        {!item.isPublished && (
+                          <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">{t.news.draft}</span>
+                        )}
+                      </p>
+                      <p className="mt-1 whitespace-pre-line text-sm text-gray-600">{item.content}</p>
+                      {item.documentName && (
+                        <p className="mt-1 flex items-center gap-1 text-xs text-gray-500">
+                          <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          {item.documentName}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button
+                      onClick={() => startEdit(item)}
+                      className="text-sm text-brand-700 hover:underline dark:text-brand-300"
+                    >
+                      {t.common.edit}
+                    </button>
+                    <button
+                      onClick={() => handleDelete(item.id)}
+                      className="text-sm text-red-600 dark:text-red-400 hover:underline"
+                    >
+                      {t.common.delete}
+                    </button>
                   </div>
                 </div>
-                <div className="flex shrink-0 gap-2">
-                  <button
-                    onClick={() => startEdit(item)}
-                    className="text-sm text-brand-700 hover:underline dark:text-brand-300"
-                  >
-                    Изменить
-                  </button>
-                  <button
-                    onClick={() => handleDelete(item.id)}
-                    className="text-sm text-red-600 dark:text-red-400 hover:underline"
-                  >
-                    Удалить
-                  </button>
-                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

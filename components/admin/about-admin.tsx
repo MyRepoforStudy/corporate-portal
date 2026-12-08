@@ -9,6 +9,9 @@ import { filledLanguages } from "@/lib/about";
 import { applyImageUrls, collectImageRefs } from "@/lib/about-images";
 import { ABOUT_BODY_MAX } from "@/lib/validations/about";
 import { RichText } from "@/components/about/rich-text";
+import { fill } from "@/lib/i18n/format";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
+import { CodeText } from "@/components/admin/code-text";
 
 type Lang = "ru" | "kk" | "ko";
 
@@ -54,6 +57,8 @@ const payloadOf = (d: Draft | AboutSection) => ({
 const inputClass = "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900";
 
 export function AboutAdmin() {
+  const { t: dict } = useAdminI18n();
+  const t = dict.about;
   const { items, isLoading, create, update, remove, reload } = useCrudList<AboutSection>("/api/admin/about");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +100,7 @@ export function AboutAdmin() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ direction }),
     });
-    if (!res.ok) setError((await res.json().catch(() => null))?.error ?? "Не удалось переместить");
+    if (!res.ok) setError((await res.json().catch(() => null))?.error ?? t.moveFailed);
     await reload();
   }
 
@@ -103,8 +108,8 @@ export function AboutAdmin() {
     const count = row.parentId === null ? sectionsOf(row.id).length : 0;
     const question =
       row.parentId === null
-        ? `Удалить главу «${row.titleRu}»${count > 0 ? ` вместе с её разделами (${count})` : ""}? Это нельзя отменить.`
-        : `Удалить раздел «${row.titleRu}»?`;
+        ? fill(count > 0 ? t.confirmDeleteChapterWithSections : t.confirmDeleteChapter, { title: row.titleRu, n: count })
+        : fill(t.confirmDeleteSection, { title: row.titleRu });
     if (confirm(question)) void run(remove(row.id));
   }
 
@@ -121,7 +126,7 @@ export function AboutAdmin() {
             {LANGS.map((lang) => (
               <span
                 key={lang.id}
-                title={filled[lang.id] ? `${lang.name}: есть текст` : `${lang.name}: нет текста — показывается русский`}
+                title={fill(filled[lang.id] ? t.langHasText : t.langNoText, { lang: lang.name })}
                 className={`rounded px-1.5 py-0.5 font-medium ${
                   filled[lang.id] ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300" : "bg-gray-100 text-gray-500"
                 }`}
@@ -129,35 +134,35 @@ export function AboutAdmin() {
                 {lang.label}
               </span>
             ))}
-            {!row.isPublished && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">скрыто</span>}
+            {!row.isPublished && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{t.hidden}</span>}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <button type="button" disabled={index === 0} onClick={() => move(row, "up")} aria-label="Выше" className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30">
+          <button type="button" disabled={index === 0} onClick={() => move(row, "up")} aria-label={dict.common.moveUp} className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30">
             <ChevronUp className="h-4 w-4" aria-hidden="true" />
           </button>
-          <button type="button" disabled={index === count - 1} onClick={() => move(row, "down")} aria-label="Ниже" className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30">
+          <button type="button" disabled={index === count - 1} onClick={() => move(row, "down")} aria-label={dict.common.moveDown} className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30">
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => run(update(row.id, { ...payloadOf(row), isPublished: !row.isPublished }))}
-            aria-label={row.isPublished ? "Скрыть" : "Опубликовать"}
-            title={row.isPublished ? "Скрыть со страницы «О нас»" : "Показать на странице «О нас»"}
+            aria-label={row.isPublished ? t.hide : t.publish}
+            title={row.isPublished ? t.hideTitle : t.showTitle}
             className="rounded p-1 text-gray-500 hover:bg-gray-100"
           >
             {row.isPublished ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
           </button>
           {isChapter && (
             <button type="button" onClick={() => setDraft(newDraft(row.id))} className="ml-1 text-sm text-brand-700 hover:underline dark:text-brand-300">
-              + раздел
+              {t.addSection}
             </button>
           )}
           <button type="button" onClick={() => setDraft(editDraft(row))} className="ml-2 text-sm text-brand-700 hover:underline dark:text-brand-300">
-            Изменить
+            {dict.common.edit}
           </button>
           <button type="button" onClick={() => handleDelete(row)} className="ml-2 text-sm text-red-600 hover:underline dark:text-red-400">
-            Удалить
+            {dict.common.delete}
           </button>
         </div>
       </div>
@@ -170,25 +175,21 @@ export function AboutAdmin() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">О нас</h1>
-          <p className="max-w-2xl text-sm text-gray-500">
-            Страница «О нас» в левом меню (Welcome Book): каждая глава — карточка, которая раскрывается в главу. Главы и
-            разделы на трёх языках: пока для казахского или корейского нет текста, сотрудники видят русский. Скрытое
-            (значок глаза) сотрудникам не показывается.
-          </p>
+          <h1 className="text-xl font-semibold text-gray-900">{t.title}</h1>
+          <p className="max-w-2xl text-sm text-gray-500">{t.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => setDraft(newDraft(null))} className="inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700">
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Глава
+            {t.chapterButton}
           </button>
           <a href="/api/admin/about/export" download className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
             <Download className="h-4 w-4" aria-hidden="true" />
-            Экспорт JSON
+            {t.exportJson}
           </a>
           <button type="button" onClick={() => setIsImportOpen(true)} className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
             <Upload className="h-4 w-4" aria-hidden="true" />
-            Импорт JSON
+            {t.importJson}
           </button>
         </div>
       </div>
@@ -198,23 +199,22 @@ export function AboutAdmin() {
       {outcome && (
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-sm text-gray-900">
-            Создано: <span className="font-medium">{outcome.created}</span> · Обновлено:{" "}
-            <span className="font-medium">{outcome.updated}</span> · Без изменений:{" "}
-            <span className="font-medium">{outcome.unchanged}</span> · Ошибок:{" "}
+            {t.created} <span className="font-medium">{outcome.created}</span> · {t.updated}{" "}
+            <span className="font-medium">{outcome.updated}</span> · {t.unchanged}{" "}
+            <span className="font-medium">{outcome.unchanged}</span> · {t.errors}{" "}
             <span className="font-medium">{outcome.errors.length}</span>
           </p>
           <p className="mt-1 text-xs text-gray-500">
-            Строки сопоставляются по ключам (<code>key</code>); импорт добавляет и обновляет только те языки, которые есть в файле,
-            и ничего не удаляет.
+            <CodeText text={t.importNote} />
           </p>
           {outcome.photos && (
             <p className="mt-2 text-sm text-gray-900">
-              Фото загружено: <span className="font-medium">{outcome.photos.uploaded}</span>
+              {t.photosUploaded} <span className="font-medium">{outcome.photos.uploaded}</span>
             </p>
           )}
           {outcome.photos && outcome.photos.missing.length > 0 && (
             <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
-              Не выбраны файлы: {outcome.photos.missing.join(", ")}. Эти фото не добавлены в тексты — повторите импорт и выберите их вместе с JSON.
+              {fill(t.photosMissing, { names: outcome.photos.missing.join(", ") })}
             </p>
           )}
           {outcome.errors.length > 0 && (
@@ -230,15 +230,13 @@ export function AboutAdmin() {
       )}
 
       {isLoading ? (
-        <p className="text-sm text-gray-500">Загрузка...</p>
+        <p className="text-sm text-gray-500">{dict.common.loading}</p>
       ) : chapters.length === 0 ? (
-        <p className="text-sm text-gray-500">
-          Пока ничего нет. Добавьте главу вручную или загрузите готовый файл кнопкой «Импорт JSON».
-        </p>
+        <p className="text-sm text-gray-500">{t.empty}</p>
       ) : (
         <div className="space-y-4">
           <p className="text-xs text-gray-500">
-            Глав: {chapters.length} · Разделов: {sectionCount}
+            {fill(t.counts, { chapters: chapters.length, sections: sectionCount })}
           </p>
           {chapters.map((chapter, ci) => {
             const sections = sectionsOf(chapter.id);
@@ -286,6 +284,8 @@ export function AboutAdmin() {
  * then the texts are imported.
  */
 function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (outcome: ImportOutcome) => void }) {
+  const { t: dict } = useAdminI18n();
+  const t = dict.about;
   const { closing, close } = useModalClose(onClose, { closeOnEscape: false });
   const [jsonFile, setJsonFile] = useState<File | null>(null);
   const [photos, setPhotos] = useState<File[]>([]);
@@ -302,7 +302,7 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (outco
       try {
         data = JSON.parse((await jsonFile.text()).replace(/^\uFEFF/, ""));
       } catch {
-        throw new Error("Файл не является корректным JSON");
+        throw new Error(t.notJson);
       }
 
       const wanted = collectImageRefs(data);
@@ -310,29 +310,31 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (outco
       const available = wanted.filter((name) => byName.has(name.toLowerCase()));
       const urls: Record<string, string> = {};
       for (const [index, name] of available.entries()) {
-        setProgress(`Загрузка фото ${index + 1} из ${available.length}: ${name}`);
+        setProgress(fill(t.uploadingPhoto, { i: index + 1, n: available.length, name }));
         const form = new FormData();
         form.append("image", byName.get(name.toLowerCase())!);
         const res = await fetch("/api/admin/about/upload", { method: "POST", body: form });
         if (!res.ok) {
-          throw new Error(`Фото «${name}»: ${(await res.json().catch(() => null))?.error ?? "не удалось загрузить"}`);
+          throw new Error(
+            fill(t.photoFailed, { name, error: (await res.json().catch(() => null))?.error ?? dict.common.photoUploadFailed })
+          );
         }
         urls[name] = (await res.json()).url;
       }
 
       const { file, missing } = applyImageUrls(data, urls);
-      setProgress("Импорт текстов...");
+      setProgress(t.importingTexts);
       const body = new FormData();
       body.append("file", new File([JSON.stringify(file)], "about-us.json", { type: "application/json" }));
       const res = await fetch("/api/admin/about/import", { method: "POST", body });
       if (!res.ok) {
-        throw new Error((await res.json().catch(() => null))?.error ?? "Не удалось выполнить импорт");
+        throw new Error((await res.json().catch(() => null))?.error ?? t.importFailed);
       }
       const result = await res.json();
       onDone({ ...result, photos: wanted.length > 0 ? { uploaded: available.length, missing } : undefined });
       close();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Не удалось выполнить импорт");
+      setError(e instanceof Error ? e.message : t.importFailed);
     } finally {
       setIsRunning(false);
       setProgress(null);
@@ -342,10 +344,10 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (outco
   return (
     <div className={`modal-overlay fixed inset-0 z-20 flex items-center justify-center bg-black/30 p-4 ${closing ? "is-closing" : ""}`}>
       <div className="modal-panel w-full max-w-lg space-y-4 rounded-xl bg-white p-6 shadow-xl">
-        <h2 className="text-lg font-semibold text-gray-900">Импорт из JSON</h2>
+        <h2 className="text-lg font-semibold text-gray-900">{t.importTitle}</h2>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Файл JSON</label>
+          <label className="mb-1 block text-sm font-medium text-gray-700">{t.jsonFile}</label>
           <input
             type="file"
             accept=".json,application/json"
@@ -356,7 +358,7 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (outco
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Фото (необязательно)</label>
+          <label className="mb-1 block text-sm font-medium text-gray-700">{t.photosOptional}</label>
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp,image/gif"
@@ -366,9 +368,8 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (outco
             className="text-sm"
           />
           <p className="mt-1 text-xs text-gray-500">
-            Если в текстах есть фото, выберите здесь сразу все файлы из папки, которую вам дали вместе с JSON (Ctrl+A): портал
-            загрузит их и подставит в тексты. До 5 МБ на файл.
-            {photos.length > 0 && <> Выбрано файлов: {photos.length}.</>}
+            {t.photosHint}
+            {photos.length > 0 && <> {fill(t.photosChosen, { n: photos.length })}</>}
           </p>
         </div>
 
@@ -377,7 +378,7 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (outco
 
         <div className="flex justify-end gap-2">
           <button type="button" onClick={close} disabled={isRunning} className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50">
-            Отмена
+            {dict.common.cancel}
           </button>
           <button
             type="button"
@@ -385,7 +386,7 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (outco
             disabled={!jsonFile || isRunning}
             className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            {isRunning ? "Импорт..." : "Импортировать"}
+            {isRunning ? t.importing : t.importButton}
           </button>
         </div>
       </div>
@@ -405,6 +406,8 @@ function AboutEditor({
   onSave: (draft: Draft) => Promise<string | null>;
 }) {
   // A long text: neither Escape nor a click outside may throw away what was typed.
+  const { t: dict } = useAdminI18n();
+  const t = dict.about;
   const { closing, close } = useModalClose(onClose, { closeOnEscape: false });
   const [draft, setDraft] = useState(initial);
   const [lang, setLang] = useState<Lang>("ru");
@@ -417,7 +420,13 @@ function AboutEditor({
 
   const current = LANGS.find((l) => l.id === lang)!;
   const filled = filledLanguages(draft);
-  const kind = draft.isChapter ? "главу" : "раздел";
+  const heading = draft.isChapter
+    ? draft.id
+      ? t.editChapter
+      : t.addChapter
+    : draft.id
+      ? t.editSection
+      : t.addSectionTitle;
 
   /** Uploads a photo and puts `![](address)` on a line of its own at the cursor (at the end while previewing). */
   async function insertPhoto(file: File) {
@@ -429,7 +438,7 @@ function AboutEditor({
     setIsUploading(false);
     if (photoInput.current) photoInput.current.value = "";
     if (!res.ok) {
-      setError((await res.json().catch(() => null))?.error ?? "Не удалось загрузить фото");
+      setError((await res.json().catch(() => null))?.error ?? dict.common.photoUploadFailed);
       return;
     }
     const { url } = await res.json();
@@ -447,7 +456,7 @@ function AboutEditor({
     event.preventDefault();
     setError(null);
     if (!draft.isChapter && !draft.parentId) {
-      setError("Выберите главу, в которую входит раздел");
+      setError(t.chooseChapter);
       return;
     }
     setIsSaving(true);
@@ -463,20 +472,18 @@ function AboutEditor({
   return (
     <div className={`modal-overlay fixed inset-0 z-20 flex items-center justify-center bg-black/30 p-4 ${closing ? "is-closing" : ""}`}>
       <form onSubmit={handleSubmit} className="modal-panel max-h-[92vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
-        <h2 className="text-lg font-semibold text-gray-900">
-          {draft.id ? "Изменить" : "Добавить"} {kind}
-        </h2>
+        <h2 className="text-lg font-semibold text-gray-900">{heading}</h2>
 
         {!draft.isChapter && (
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Глава</label>
+            <label className="mb-1 block text-sm font-medium text-gray-700">{t.chapter}</label>
             <select
               value={draft.parentId ?? ""}
               onChange={(e) => setDraft({ ...draft, parentId: e.target.value || null })}
               className={inputClass}
               required
             >
-              <option value="">— выберите —</option>
+              <option value="">{t.choose}</option>
               {chapters.map((chapter) => (
                 <option key={chapter.id} value={chapter.id}>
                   {chapter.titleRu}
@@ -486,7 +493,7 @@ function AboutEditor({
           </div>
         )}
 
-        <div className="flex flex-wrap gap-1 border-b border-gray-200" role="group" aria-label="Язык">
+        <div className="flex flex-wrap gap-1 border-b border-gray-200" role="group" aria-label={t.language}>
           {LANGS.map((l) => (
             <button
               key={l.id}
@@ -499,13 +506,13 @@ function AboutEditor({
             >
               {l.label}
               <span className={`ml-1.5 inline-block h-1.5 w-1.5 rounded-full ${filled[l.id] ? "bg-green-500" : "bg-gray-300"}`} aria-hidden="true" />
-              <span className="sr-only">{filled[l.id] ? " — есть текст" : " — нет текста"}</span>
+              <span className="sr-only">{filled[l.id] ? t.hasText : t.noText}</span>
             </button>
           ))}
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Заголовок ({current.name})</label>
+          <label className="mb-1 block text-sm font-medium text-gray-700">{fill(t.heading, { lang: current.name })}</label>
           <input
             type="text"
             value={draft[current.title]}
@@ -514,13 +521,14 @@ function AboutEditor({
             required={lang === "ru"}
             className={inputClass}
           />
-          {lang !== "ru" && <p className="mt-1 text-xs text-gray-500">Пусто — на этом языке покажется русский заголовок.</p>}
+          {lang !== "ru" && <p className="mt-1 text-xs text-gray-500">{t.emptyHeadingHint}</p>}
         </div>
 
         <div>
           <div className="mb-1 flex items-center justify-between">
             <label className="text-sm font-medium text-gray-700">
-              Текст ({current.name}){draft.isChapter ? " — вводный, необязательно" : ""}
+              {fill(t.text, { lang: current.name })}
+              {draft.isChapter ? t.introOptional : ""}
             </label>
             <div className="flex items-center gap-4">
               <button
@@ -530,10 +538,10 @@ function AboutEditor({
                 className="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300"
               >
                 <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                {isUploading ? "Загрузка..." : "Вставить фото"}
+                {isUploading ? dict.common.loading : dict.common.insertPhoto}
               </button>
               <button type="button" onClick={() => setPreview((v) => !v)} className="text-sm text-brand-700 hover:underline dark:text-brand-300">
-                {preview ? "Редактировать" : "Предпросмотр"}
+                {preview ? dict.common.editText : dict.common.preview}
               </button>
             </div>
             <input
@@ -549,7 +557,7 @@ function AboutEditor({
               {draft[current.body].trim() ? (
                 <RichText text={draft[current.body]} variant="book" />
               ) : (
-                <p className="text-sm italic text-gray-500">Пусто</p>
+                <p className="text-sm italic text-gray-500">{dict.common.empty}</p>
               )}
             </div>
           ) : (
@@ -562,47 +570,28 @@ function AboutEditor({
               className={`${inputClass} font-mono text-[13px] leading-relaxed`}
             />
           )}
-          {lang !== "ru" && !preview && <p className="mt-1 text-xs text-gray-500">Пусто — покажется русский текст.</p>}
+          {lang !== "ru" && !preview && <p className="mt-1 text-xs text-gray-500">{t.emptyTextHint}</p>}
           <details className="mt-2 text-xs text-gray-600">
-            <summary className="cursor-pointer text-gray-700">Как оформлять текст</summary>
-            <pre className="mt-2 whitespace-pre-wrap rounded-md bg-gray-50 p-3 font-mono text-[12px] leading-relaxed text-gray-700">{`Абзацы разделяются пустой строкой.
-## Подзаголовок
-- пункт списка
-1. пункт нумерованного списка
-> важное замечание (выноска)
-**жирный текст**   [ссылка](https://example.com)
-![подпись](/uploads/...)   фото: кнопка «Вставить фото» делает это сама.
-Фото в начале текста встаёт справа от текста; в ячейке таблицы — маленький портрет.
-
-| Колонка 1 | Колонка 2 |
-|---|---|
-| ячейка | ячейка |
-
-Таблица из двух колонок, где в каждой первой ячейке год
-(2008, 2010–2012), показывается лентой времени:
-| 2008 | Событие |
-| 2015 | Событие |
-
-Таблица, где в каждой строке одно фото, показывается карточками
-людей (первая ячейка после фото — имя):
-| ![](/uploads/...) | Имя | Должность |
-| ![](/uploads/...) | Имя | Должность |`}</pre>
+            <summary className="cursor-pointer text-gray-700">{dict.common.markdownHelpTitle}</summary>
+            <pre className="mt-2 whitespace-pre-wrap rounded-md bg-gray-50 p-3 font-mono text-[12px] leading-relaxed text-gray-700">
+              {t.markdownHelp}
+            </pre>
           </details>
         </div>
 
         <label className="flex items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" checked={draft.isPublished} onChange={(e) => setDraft({ ...draft, isPublished: e.target.checked })} />
-          Показывать на странице «О нас»
+          {t.showOnPage}
         </label>
 
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
         <div className="flex justify-end gap-2">
           <button type="button" onClick={close} className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">
-            Отмена
+            {dict.common.cancel}
           </button>
           <button type="submit" disabled={isSaving} className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
-            {isSaving ? "Сохранение..." : "Сохранить"}
+            {isSaving ? dict.common.saving : dict.common.save}
           </button>
         </div>
       </form>

@@ -2,6 +2,9 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import type { BirthdayReport } from "@/lib/birthday-import";
+import { fill } from "@/lib/i18n/format";
+import { useAdminI18n } from "@/components/admin/admin-i18n";
+import { CodeText } from "@/components/admin/code-text";
 
 interface ImportResponse {
   applied: boolean;
@@ -23,6 +26,8 @@ function Details({ title, count, children }: { title: string; count: number; chi
 
 /** Admin -> Импорт: birthdays from an HR list (xlsx / csv). "Проверить" only reports, "Записать" writes. */
 export function BirthdaysImportAdmin() {
+  const { t: dict } = useAdminI18n();
+  const t = dict.imports;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [overwrite, setOverwrite] = useState(false);
@@ -32,7 +37,7 @@ export function BirthdaysImportAdmin() {
 
   async function send(apply: boolean) {
     if (!file) {
-      setError("Выберите файл .xlsx или .csv");
+      setError(t.chooseFile);
       return;
     }
     setError(null);
@@ -47,12 +52,12 @@ export function BirthdaysImportAdmin() {
       const res = await fetch("/api/admin/birthdays/import", { method: "POST", body });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data?.error ?? "Не удалось обработать файл");
+        setError(data?.error ?? t.fileFailed);
         return;
       }
       setResult(data as ImportResponse);
     } catch {
-      setError("Нет связи с сервером");
+      setError(dict.common.networkError);
     } finally {
       setBusy(null);
     }
@@ -68,14 +73,9 @@ export function BirthdaysImportAdmin() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-xl font-semibold text-gray-900">Дни рождения из Excel</h2>
+        <h2 className="text-xl font-semibold text-gray-900">{t.birthdaysTitle}</h2>
         <p className="text-sm text-gray-500">
-          Файл <code>.xlsx</code> или <code>.csv</code> с колонками <code>Lastname</code> (фамилия), <code>FirstName</code>{" "}
-          (имя), <code>Birthday</code> (день месяца) и <code>BirthMonth</code> (номер месяца). Люди сопоставляются с
-          сотрудниками по фамилии и имени (отчество не важно; регистр, «ё»/«е», пробелы и дефисы тоже). Год рождения в
-          файле не нужен: на сайте показываются только день и месяц. Сначала нажмите «Проверить» — запись в базу идёт
-          только по кнопке «Записать». Тех, кого не нашли или кто совпал неоднозначно, портал не угадывает, а показывает
-          списком.
+          <CodeText text={t.birthdaysHelp} />
         </p>
       </div>
 
@@ -100,9 +100,7 @@ export function BirthdaysImportAdmin() {
             }}
             className="mt-0.5 h-4 w-4 rounded border-gray-300"
           />
-          <span>
-            Заменять дату, если у сотрудника уже стоит другая (по умолчанию такие случаи только показываются списком)
-          </span>
+          <span>{t.overwrite}</span>
         </label>
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="flex flex-wrap items-center gap-2">
@@ -112,7 +110,7 @@ export function BirthdaysImportAdmin() {
             disabled={busy !== null || !file}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
           >
-            {busy === "check" ? "Проверка..." : "Проверить"}
+            {busy === "check" ? t.checking : t.check}
           </button>
           {report && !result?.applied && report.toWrite > 0 && (
             <button
@@ -121,7 +119,7 @@ export function BirthdaysImportAdmin() {
               disabled={busy !== null}
               className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
             >
-              {busy === "apply" ? "Запись..." : `Записать: ${report.toWrite}`}
+              {busy === "apply" ? t.writing : fill(t.write, { n: report.toWrite })}
             </button>
           )}
         </div>
@@ -130,77 +128,82 @@ export function BirthdaysImportAdmin() {
       {report && (
         <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-4">
           {result?.applied ? (
-            <p className="text-sm font-medium text-green-700 dark:text-green-400">Записано дней рождения: {result.written}.</p>
+            <p className="text-sm font-medium text-green-700 dark:text-green-400">
+              {fill(t.written, { n: result.written })}
+            </p>
           ) : (
             <p className="text-sm text-gray-900">
-              Проверка: ничего не записано.{" "}
+              {t.checkOnly}{" "}
               {report.toWrite > 0 ? (
                 <>
-                  Будет записано: <span className="font-medium">{report.toWrite}</span>.
+                  {t.willWrite} <span className="font-medium">{report.toWrite}</span>.
                 </>
               ) : (
-                "Записывать нечего."
+                t.nothingToWrite
               )}
             </p>
           )}
           <p className="text-xs text-gray-500">
-            Строк в файле: {report.rowsInFile} · уже стоит такая же дата: {report.unchanged} · не найдено в портале:{" "}
-            {report.notFound.length} · неоднозначно: {report.ambiguous.length} · другая дата: {report.differs.length} ·
-            ошибок в строках: {report.invalid.length}
+            {fill(t.stats, {
+              rows: report.rowsInFile,
+              unchanged: report.unchanged,
+              notFound: report.notFound.length,
+              ambiguous: report.ambiguous.length,
+              differs: report.differs.length,
+              invalid: report.invalid.length,
+            })}
           </p>
           <p className="text-xs text-gray-500">
-            {result?.applied ? "Без дня рождения остаётся" : "Без дня рождения останется"} сотрудников: {report.withoutBirthday}
+            {fill(result?.applied ? t.leftWithout : t.willBeLeftWithout, { n: report.withoutBirthday })}
           </p>
 
-          <Details title="Не найдены в портале" count={report.notFound.length}>
+          <Details title={t.notFound} count={report.notFound.length}>
             {report.notFound.map((item) => (
               <li key={item.row}>
-                Строка {item.row}: {item.name} — {item.value}
+                {fill(t.rowMessage, { row: item.row, message: `${item.name} — ${item.value}` })}
                 {item.suggestions.length > 0 && (
-                  <span className="text-gray-500"> · похоже на: {item.suggestions.join("; ")} (не применяется, исправьте имя в файле)</span>
+                  <span className="text-gray-500">{fill(t.looksLike, { names: item.suggestions.join("; ") })}</span>
                 )}
               </li>
             ))}
           </Details>
-          <Details title="Неоднозначно: подходит несколько сотрудников" count={report.ambiguous.length}>
+          <Details title={t.ambiguous} count={report.ambiguous.length}>
             {report.ambiguous.map((item) => (
               <li key={item.row}>
-                Строка {item.row}: {item.name} — {item.candidates.join("; ")}
+                {fill(t.rowMessage, { row: item.row, message: `${item.name} — ${item.candidates.join("; ")}` })}
               </li>
             ))}
           </Details>
-          <Details title="У сотрудника уже стоит другая дата" count={report.differs.length}>
+          <Details title={t.differs} count={report.differs.length}>
             {report.differs.map((item) => (
               <li key={item.rows.join("-")}>
-                {item.name}: в портале {item.current}, в файле {item.inFile}
+                {fill(t.differsItem, { name: item.name, current: item.current, inFile: item.inFile })}
               </li>
             ))}
           </Details>
-          <Details title="Один человек с разными датами в файле (не записаны)" count={report.conflicts.length}>
+          <Details title={t.conflicts} count={report.conflicts.length}>
             {report.conflicts.map((item) => (
               <li key={item.name}>
-                {item.name}: {item.rows.map((r) => `строка ${r.row} — ${r.value}`).join("; ")}
+                {item.name}: {item.rows.map((r) => fill(t.conflictRow, { row: r.row, value: r.value })).join("; ")}
               </li>
             ))}
           </Details>
-          <Details title="Совпали с отличием в буквах (проверьте)" count={report.approximate.length}>
+          <Details title={t.approximate} count={report.approximate.length}>
             {report.approximate.map((item) => (
               <li key={item.row}>
-                Строка {item.row}: в файле «{item.inFile}», в портале «{item.inPortal}»
+                {fill(t.approximateItem, { row: item.row, inFile: item.inFile, inPortal: item.inPortal })}
               </li>
             ))}
           </Details>
-          <Details title="Повторы в файле (одна и та же дата, пропущены)" count={report.duplicates.length}>
+          <Details title={t.duplicates} count={report.duplicates.length}>
             {report.duplicates.map((item) => (
-              <li key={item.row}>
-                Строка {item.row} повторяет строку {item.ofRow}: {item.name}
-              </li>
+              <li key={item.row}>{fill(t.duplicateItem, { row: item.row, ofRow: item.ofRow, name: item.name })}</li>
             ))}
           </Details>
-          <Details title="Ошибки в строках" count={report.invalid.length}>
+          <Details title={t.invalid} count={report.invalid.length}>
             {report.invalid.map((item) => (
               <li key={item.row} className="text-red-600 dark:text-red-400">
-                Строка {item.row}: {item.message}
+                {fill(t.rowMessage, { row: item.row, message: item.message })}
               </li>
             ))}
           </Details>

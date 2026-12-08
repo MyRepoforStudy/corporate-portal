@@ -123,6 +123,9 @@ model Department {
   email      String?
   location   String?
   directions String[] @default([])
+  // name, description, location and directions (one per line) in Kazakh and Korean; empty = Russian
+  // (lib/i18n/content.ts). The same `translations` column is on every model with texts people type in.
+  translations Json @default("{}")
 
   employees   Employee[]
   vacancies   Vacancy[]
@@ -143,6 +146,8 @@ model Position {
   // Seniority for sorting employees within a department (higher = more
   // senior). Unranked positions default to 0 and sort last.
   rank  Int    @default(0)
+  // title in Kazakh and Korean (lib/i18n/content.ts)
+  translations Json @default("{}")
 
   employees Employee[]
   vacancies Vacancy[]
@@ -160,6 +165,7 @@ model Vacancy {
   position   Position @relation(fields: [positionId], references: [id])
 
   note String?
+  translations Json @default("{}")
 
   createdAt DateTime @default(now())
 
@@ -228,6 +234,7 @@ model News {
   isPublished Boolean @default(true)
   isPinned    Boolean @default(false)
   views       Int     @default(0)
+  translations Json   @default("{}")
 
   categoryId String?
   category   NewsCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -249,6 +256,7 @@ model NewsCategory {
   id    String @id @default(cuid())
   name  String @unique
   order Int    @default(0)
+  translations Json @default("{}")
 
   news News[]
 
@@ -295,6 +303,7 @@ model ResourceLink {
   // easy to extend without a migration.
   icon        String  @default("Link")
   order       Int     @default(0)
+  translations Json   @default("{}")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -310,6 +319,7 @@ model CompassTip {
   title   String
   content String
   order   Int    @default(0)
+  translations Json @default("{}")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -323,6 +333,7 @@ model FaqItem {
   question String
   answer   String
   order    Int    @default(0)
+  translations Json @default("{}")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -340,6 +351,7 @@ model Document {
   fileUrl     String
   fileName    String
   order       Int     @default(0)
+  translations Json   @default("{}")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -373,6 +385,8 @@ model Announcement {
   id    String @id @default(cuid())
   title String
   order Int    @default(0)
+  // {"kk": {"title": ...}, "ko": {...}}: the text in the other languages, empty = Russian (lib/i18n/content.ts).
+  translations Json @default("{}")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -411,6 +425,7 @@ model Holiday {
   id    String   @id @default(cuid())
   title String
   date  DateTime
+  translations Json @default("{}")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -443,6 +458,8 @@ model Room {
   // Out-of-service rooms stay in history/existing bookings but are hidden
   // from the booking form and "find a free room" search.
   isActive  Boolean  @default(true)
+  // name and equipment (one per line) in Kazakh and Korean
+  translations Json  @default("{}")
 
   bookings Booking[]
 
@@ -542,6 +559,8 @@ model Appointment {
   // The day the appointment takes effect (00:00 UTC, like the other dates of the portal).
   appointedAt    DateTime
   note           String?
+  // positionTitle, departmentName and note in Kazakh and Korean
+  translations   Json     @default("{}")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -562,6 +581,8 @@ model JobPosting {
   // Applications are accepted until the end of this day (null = no deadline).
   closesAt     DateTime?
   isOpen       Boolean     @default(true)
+  // title, location and description in Kazakh and Korean
+  translations Json        @default("{}")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -595,6 +616,7 @@ model TrainingSection {
   title       String
   description String?
   order       Int                @default(0)
+  translations Json              @default("{}")
   materials   TrainingMaterial[]
 
   createdAt DateTime @default(now())
@@ -620,6 +642,8 @@ model TrainingMaterial {
   // false = a draft: only HR and the admins see it, in the admin panel.
   isPublished Boolean         @default(true)
   order       Int             @default(0)
+  // title and content in Kazakh and Korean
+  translations Json           @default("{}")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -637,6 +661,7 @@ model KbSpace {
   department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   // A line or two under the name of the space: what is kept here.
   description  String?
+  translations Json       @default("{}")
 
   sections KbSection[]
   editors  KbEditor[]
@@ -670,6 +695,8 @@ model KbSection {
   // a department or user deleted later simply stops matching.
   allowedDepartmentIds String[] @default([])
   allowedUserIds       String[] @default([])
+  // title and description in Kazakh and Korean
+  translations         Json     @default("{}")
 
   pages KbPage[]
 
@@ -690,6 +717,8 @@ model KbPage {
   // false = a draft: only the editors and managers of the space see it.
   isPublished Boolean   @default(false)
   order       Int       @default(0)
+  // title and content in Kazakh and Korean (kept in every version too)
+  translations Json     @default("{}")
 
   updatedById String?
   updatedBy   User?     @relation("KbPageUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
@@ -710,6 +739,7 @@ model KbPageVersion {
   page     KbPage  @relation(fields: [pageId], references: [id], onDelete: Cascade)
   title    String
   content  String
+  translations Json @default("{}")
   authorId String?
   author   User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
 

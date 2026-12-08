@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireHrOrAdmin, handleApiError, ApiError } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
+import { getLocale } from "@/lib/i18n";
+import { translateApiMessage } from "@/lib/i18n/api-messages";
 import { BirthdayFormatError, parseBirthdayTable, planBirthdayImport, type ParsedBirthdays } from "@/lib/birthday-import";
 import { readBirthdayTable } from "@/lib/birthday-file";
 
@@ -47,7 +49,9 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ applied: apply, written: apply ? writes.length : 0, report });
+    const locale = getLocale();
+    const invalid = report.invalid.map((item) => ({ ...item, message: translateApiMessage(item.message, locale) }));
+    return NextResponse.json({ applied: apply, written: apply ? writes.length : 0, report: { ...report, invalid } });
   } catch (error) {
     return handleApiError(error);
   }
