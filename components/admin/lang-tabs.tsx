@@ -26,7 +26,9 @@ export function LangTabs({
 
   return (
     <div className={className}>
-      <div role="tablist" aria-label={t.langTabs.label} className="inline-flex rounded-md border border-gray-200 bg-gray-50 p-0.5 dark:bg-gray-900/40">
+      {/* The picked language is red with white text, like the other chips of the portal: gray and white follow the
+          theme (they flip in dark mode), so a white-on-gray "selected" look disappears in one theme or the other. */}
+      <div role="tablist" aria-label={t.langTabs.label} className="inline-flex gap-0.5 rounded-md border border-gray-200 bg-gray-50 p-0.5">
         {EDIT_LANGS.map((lang) => {
           const active = lang === value;
           const filled = lang !== "ru" && hasTranslation(translations, lang, fields);
@@ -39,12 +41,16 @@ export function LangTabs({
               data-lang={lang}
               onClick={() => onChange(lang)}
               className={`inline-flex items-center gap-1.5 rounded px-3 py-1 text-xs font-medium transition-colors ${
-                active ? "bg-white text-gray-900 shadow-sm dark:bg-gray-800" : "text-gray-500 hover:text-gray-800"
+                active ? "bg-brand-600 text-white shadow-sm" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
               }`}
             >
               {t.langTabs[lang]}
               {filled && (
-                <span className="h-1.5 w-1.5 rounded-full bg-green-500" title={t.langTabs.translated} aria-label={t.langTabs.translated} />
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${active ? "bg-[#ffffff]" : "bg-green-500"}`}
+                  title={t.langTabs.translated}
+                  aria-label={t.langTabs.translated}
+                />
               )}
             </button>
           );
